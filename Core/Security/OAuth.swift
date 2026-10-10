@@ -1,0 +1,97 @@
+import Foundation
+import CryptoKit
+import Security
+
+public struct OAuthConfiguration: Codable, Sendable {
+    public var clientID: String
+    public var authorizationURL: URL
+    public var tokenURL: URL
+    public var redirectURI: String
+    public var scopes: [String]
+    public init(clientID: String, authorizationURL: URL, tokenURL: URL, redirectURI: String, scopes: [String]) { self.clientID = clientID; self.authorizationURL = authorizationURL; self.tokenURL = tokenURL; self.redirectURI = redirectURI; self.scopes = scopes }
+}
+public struct OAuthToken: Codable, Sendable {
+    public var accessToken: String
+    public var refreshToken: String?
+    public var expiresAt: Date
+    public init(accessToken: String, refreshToken: String?, expiresAt: Date) { self.accessToken = accessToken; self.refreshToken = refreshToken; self.expiresAt = expiresAt }
+}
+public struct PKCE: Sendable {
+    public let verifier: String
+    public let state: String
+    public var challenge: String { Self.base64URL(Data(SHA256.hash(data: Data(verifier.utf8)))) }
+    public init() throws {
+        verifier = try Self.random(); state = try Self.random()
+    }
+    public init(verifier: String, state: String) { self.verifier = verifier; self.state = state }
+    private static func random() throws -> String {
+        var bytes = [UInt8](repeating: 0, count: 32)
+        let status = SecRandomCopyBytes(kSecRandomDefault, bytes.count, &bytes)
+        guard status == errSecSuccess else { throw KeychainError(status: status) }
+        return base64URL(Data(bytes))
+    }
+    private static func base64URL(_ data: Data) -> String { data.base64EncodedString().replacingOccurrences(of: "+", with: "-").replacingOccurrences(of: "/", with: "_").replacingOccurrences(of: "=", with: "") }
+    public func authorizationURL(configuration: OAuthConfiguration) throws -> URL {
+        guard var url = URLComponents(url: configuration.authorizationURL, resolvingAgainstBaseURL: false) else { throw OAuthError.invalidConfiguration }
+        url.queryItems = [URLQueryItem(name: "client_id", value: configuration.clientID), URLQueryItem(name: "redirect_uri", value: configuration.redirectURI), URLQueryItem(name: "response_type", value: "code"), URLQueryItem(name: "scope", value: configuration.scopes.joined(separator: " ")), URLQueryItem(name: "state", value: state), URLQueryItem(name: "code_challenge", value: challenge), URLQueryItem(name: "code_challenge_method", value: "S256"), URLQueryItem(name: "access_type", value: "offline"), URLQueryItem(name: "prompt", value: "consent")]
+        guard let result = url.url, !configuration.clientID.isEmpty, result.scheme == "https" else { throw OAuthError.invalidConfiguration }; return result
+    }
+}
+public enum OAuthError: LocalizedError, Sendable {
+    case invalidConfiguration, invalidCallback, rejected(String)
+    public var errorDescription: String? {
+        switch self {
+        case .invalidConfiguration: "Configure a provider client ID and registered redirect URI in Advanced settings."
+        case .invalidCallback: "The OAuth callback failed state or redirect validation."
+        case .rejected(let message): "OAuth authorization failed: \(message)"
+        }
+    }
+}
+public actor OAuthTokenService {
+    private let credentials: any CredentialStore
+    public init(credentials: any CredentialStore = KeychainStore()) { self.credentials = credentials }
+    public func exchange(code: String, pkce: PKCE, configuration: OAuthConfiguration) async throws -> OAuthToken {
+        try await request(configuration: configuration, fields: ["grant_type": "authorization_code", "code": code, "code_verifier": pkce.verifier, "redirect_uri": configuration.redirectURI])
+    }
+    public func accessToken(account: Account, configuration: OAuthConfiguration) async throws -> String {
+        let value = try credentials.read(account.id + ".oauth")
+        var token = try JSONDecoder().decode(OAuthToken.self, from: Data(value.utf8))
+        if token.expiresAt < Date().addingTimeInterval(90) {
+            guard let refresh = token.refreshToken else { throw MailError.missingCredential }
+            var replacement = try await request(configuration: configuration, fields: ["grant_type": "refresh_token", "refresh_token": refresh])
+            if replacement.refreshToken == nil { replacement.refreshToken = refresh }; token = replacement
+            try save(token, accountID: account.id)
+        }
+        return token.accessToken
+    }
+    public func save(_ token: OAuthToken, accountID: String) throws {
+        let data = try JSONEncoder().encode(token); try credentials.write(String(decoding: data, as: UTF8.self), key: accountID + ".oauth")
+    }
+    private func request(configuration: OAuthConfiguration, fields: [String: String]) async throws -> OAuthToken {
+        guard configuration.tokenURL.scheme == "https", !configuration.clientID.isEmpty else { throw OAuthError.invalidConfiguration }
+        var fields = fields; fields["client_id"] = configuration.clientID
+        // Some desktop registrations require a provider-issued secret. Keep it in Keychain.
+        let provider = configuration.tokenURL.host == "oauth2.googleapis.com" ? "google" : "microsoft"
+        if let secret = try? credentials.read("oauth.clientSecret." + provider), !secret.isEmpty { fields["client_secret"] = secret }
+        var parts = URLComponents(); parts.queryItems = fields.map { URLQueryItem(name: $0.key, value: $0.value) }
+        var request = URLRequest(url: configuration.tokenURL); request.httpMethod = "POST"; request.setValue("application/x-www-form-urlencoded", forHTTPHeaderField: "Content-Type")
+        request.httpBody = Data((parts.percentEncodedQuery ?? "").replacingOccurrences(of: "+", with: "%2B").utf8)
+        let (data, response) = try await URLSession.shared.data(for: request)
+        guard let response = response as? HTTPURLResponse, (200...299).contains(response.statusCode) else { throw OAuthError.rejected("The provider rejected the token request. Check the client ID and redirect URI.") }
+        struct Response: Decodable { var access_token: String; var refresh_token: String?; var expires_in: Double? }
+        let result = try JSONDecoder().decode(Response.self, from: data)
+        return OAuthToken(accessToken: result.access_token, refreshToken: result.refresh_token, expiresAt: Date().addingTimeInterval(result.expires_in ?? 3600))
+    }
+}
+public enum OAuthPreferences {
+    public static func configuration(for method: AuthenticationMethod) throws -> OAuthConfiguration {
+        let google = method == .googleOAuth
+        let key = google ? "google" : "microsoft"
+        let defaults = UserDefaults.standard
+        guard let auth = URL(string: google ? "https://accounts.google.com/o/oauth2/v2/auth" : "https://login.microsoftonline.com/common/oauth2/v2.0/authorize"),
+              let token = URL(string: google ? "https://oauth2.googleapis.com/token" : "https://login.microsoftonline.com/common/oauth2/v2.0/token") else { throw OAuthError.invalidConfiguration }
+        let clientID = defaults.string(forKey: key + "ClientID") ?? ""
+        guard !clientID.isEmpty else { throw OAuthError.invalidConfiguration }
+        return OAuthConfiguration(clientID: clientID, authorizationURL: auth, tokenURL: token, redirectURI: defaults.string(forKey: key + "RedirectURI") ?? (google ? "http://127.0.0.1/" : "mailclient://oauth"), scopes: google ? ["https://mail.google.com/"] : ["offline_access", "https://outlook.office.com/IMAP.AccessAsUser.All", "https://outlook.office.com/SMTP.Send"])
+    }
+}
