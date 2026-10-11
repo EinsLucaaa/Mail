@@ -188,6 +188,7 @@ struct AdvancedSettings: View {
     @State private var googleSecret = ""
     @State private var microsoftSecret = ""
     @State private var secretStatus = ""
+    @State private var googleSecretStored = false
     @AppStorage("googleClientID") private var googleID = ""
     @AppStorage("googleRedirectURI") private var googleRedirect = "http://127.0.0.1/"
     @AppStorage("microsoftClientID") private var microsoftID = ""
@@ -198,16 +199,23 @@ struct AdvancedSettings: View {
                 TextField("Client ID", text: $googleID)
                 TextField("Redirect URI", text: $googleRedirect)
                 SecureField("Google Client Secret", text: $googleSecret)
+                    .onSubmit { saveGoogleSecret() }
+                HStack {
+                    Button("Save Google Client Secret") { saveGoogleSecret() }
+                        .disabled(googleSecret.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                    Label(googleSecretStored ? "Saved in Keychain" : "No Google secret saved", systemImage: googleSecretStored ? "checkmark.shield" : "exclamationmark.triangle")
+                        .font(.caption).foregroundStyle(.secondary)
+                }
+                if !secretStatus.isEmpty { Text(secretStatus).font(.caption) }
                 Text("If Google reports a missing client_secret, copy the Client Secret from the same Desktop client in Google Auth Platform → Clients. Save below before signing in again. Stored only in Keychain.").font(.caption).foregroundStyle(.secondary)
             }
             Section("Microsoft OAuth") { TextField("Client ID", text: $microsoftID); TextField("Redirect URI", text: $microsoftRedirect) }
-            Section("Optional Provider Secrets — Keychain Only") {
+            Section("Microsoft Provider Secret — Keychain Only") {
                 SecureField("Microsoft Client Secret", text: $microsoftSecret)
-                Button("Save Provider Secrets") {
+                Button("Save Microsoft Client Secret") {
                     do {
-                        if !googleSecret.isEmpty { try KeychainStore().write(googleSecret.trimmingCharacters(in: .whitespacesAndNewlines), key: "oauth.clientSecret.google") }
                         if !microsoftSecret.isEmpty { try KeychainStore().write(microsoftSecret.trimmingCharacters(in: .whitespacesAndNewlines), key: "oauth.clientSecret.microsoft") }
-                        googleSecret = ""; microsoftSecret = ""; secretStatus = String(localized: "Saved in Keychain")
+                        microsoftSecret = ""; secretStatus = String(localized: "Saved in Keychain")
                     } catch { secretStatus = error.localizedDescription }
                 }
                 if !secretStatus.isEmpty { Text(secretStatus).font(.caption) }
@@ -241,5 +249,26 @@ struct AdvancedSettings: View {
                 }
             }
         }.formStyle(.grouped)
+            .onAppear {
+                googleSecretStored = (try? KeychainStore().read("oauth.clientSecret.google"))?.isEmpty == false
+            }
+            .onDisappear { saveGoogleSecret() }
+    }
+    private func saveGoogleSecret() {
+        let secret = googleSecret.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !secret.isEmpty else { return }
+        do {
+            let keychain = KeychainStore()
+            try keychain.write(secret, key: "oauth.clientSecret.google")
+            guard try keychain.read("oauth.clientSecret.google") == secret else {
+                throw OAuthError.rejected("The Google Client Secret could not be verified in Keychain. Please save it again.")
+            }
+            googleSecretStored = true
+            googleSecret = ""
+            secretStatus = String(localized: "Saved in Keychain")
+        } catch {
+            secretStatus = error.localizedDescription
+            store.error = error.localizedDescription
+        }
     }
 }
