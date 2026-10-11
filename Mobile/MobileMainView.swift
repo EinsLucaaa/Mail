@@ -1,4 +1,5 @@
 import SwiftUI
+import UIKit
 import MailCore
 
 struct MobileMainView: View {
@@ -6,6 +7,9 @@ struct MobileMainView: View {
     @State private var settings = false
     @State private var composer: String?
     @State private var assistant = false
+    @State private var searchPresented = false
+    @AppStorage("ipadMailDockPlacement") private var dockPlacement = "bottom"
+    private var usesDock: Bool { UIDevice.current.userInterfaceIdiom == .pad }
     @State private var visibility: NavigationSplitViewVisibility = .all
     var body: some View {
         @Bindable var store = store
@@ -32,11 +36,13 @@ struct MobileMainView: View {
                 .toolbar { ToolbarItem(placement: .bottomBar) { Button("Settings", systemImage: "gearshape") { settings = true } } }
         } content: {
             MobileMessageList(composer: $composer).navigationTitle(store.title)
-                .searchable(text: $store.search, prompt: "Search all accounts")
+                .searchable(text: $store.search, isPresented: $searchPresented, prompt: "Search all accounts")
                 .toolbar {
                     ToolbarItemGroup(placement: .topBarTrailing) {
-                        Button("Assistant", systemImage: "apple.intelligence") { assistant = true }
-                        Button("New Message", systemImage: "square.and.pencil") { composer = store.createDraft() }.disabled(store.accounts.isEmpty)
+                        if !usesDock {
+                            Button("Assistant", systemImage: "apple.intelligence") { assistant = true }
+                            Button("New Message", systemImage: "square.and.pencil") { composer = store.createDraft() }.disabled(store.accounts.isEmpty)
+                        }
                     }
                 }
         } detail: {
@@ -44,6 +50,30 @@ struct MobileMainView: View {
                 MobileMessageDetail(message: message, composer: $composer).id(message.id)
             } else {
                 ContentUnavailableView { Label(store.accounts.isEmpty ? String(localized: "Add an account") : String(localized: "Select a message"), systemImage: "envelope") } description: { Text(store.accounts.isEmpty ? String(localized: "Connect your email account to get started.") : String(localized: "Your messages are stored on this device.")) } actions: { if store.accounts.isEmpty { Button("Add Account", systemImage: "plus") { store.showAccountSetup = true }.buttonStyle(.glass) } }
+            }
+        }
+        .safeAreaInset(edge: .leading, spacing: 0) {
+            if usesDock && dockPlacement == "left" { Color.clear.frame(width: 84).allowsHitTesting(false) }
+        }
+        .safeAreaInset(edge: .trailing, spacing: 0) {
+            if usesDock && dockPlacement == "right" { Color.clear.frame(width: 84).allowsHitTesting(false) }
+        }
+        .safeAreaInset(edge: .bottom, spacing: 0) {
+            if usesDock && dockPlacement == "bottom" { Color.clear.frame(height: 76).allowsHitTesting(false) }
+        }
+        .overlay {
+            if usesDock {
+                IPadMailDock(canCompose: !store.accounts.isEmpty, mailboxes: {
+                    withAnimation { visibility = visibility == .all ? .doubleColumn : .all }
+                }, search: {
+                    visibility = .doubleColumn; searchPresented = true
+                }, compose: {
+                    composer = store.createDraft()
+                }, assistant: {
+                    assistant = true
+                }, settings: {
+                    settings = true
+                })
             }
         }
         .onChange(of: store.scope) { store.selection.removeAll(); Task { await store.reload() } }

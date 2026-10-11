@@ -404,3 +404,10 @@
 "Verify connection before saving" = "Verify connection before saving";
 "Password (leave blank to keep)" = "Password (leave blank to keep)";
 "Snooze until tomorrow" = "Snooze until tomorrow";
+
+/* Movable iPad navigation */
+"Bottom Center" = "Bottom Center";
+"Left Edge" = "Left Edge";
+"Right Edge" = "Right Edge";
+"Move Navigation Bar" = "Move Navigation Bar";
+"Drag to the left or right edge, or use the position actions." = "Drag to the left or right edge, or use the position actions.";

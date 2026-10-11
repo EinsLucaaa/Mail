@@ -404,3 +404,10 @@
 "Verify connection before saving" = "Verbindung vor dem Speichern prüfen";
 "Password (leave blank to keep)" = "Passwort (leer lassen zum Beibehalten)";
 "Snooze until tomorrow" = "Bis morgen zurückstellen";
+
+/* Movable iPad navigation */
+"Bottom Center" = "Unten mittig";
+"Left Edge" = "Linker Rand";
+"Right Edge" = "Rechter Rand";
+"Move Navigation Bar" = "Navigationsleiste verschieben";
+"Drag to the left or right edge, or use the position actions." = "An den linken oder rechten Rand ziehen oder die Positionsaktionen verwenden.";

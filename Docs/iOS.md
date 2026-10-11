@@ -84,3 +84,7 @@ Official references: [Apple membership comparison](https://developer.apple.com/s
 ### Verification for this port
 
 Verified with Xcode 27 on 11 October 2026: iPhone 17 Pro and iPad Pro 11-inch simulator launch (iOS/iPadOS 26.5), seven hosted iOS tests passing, 66 shared core tests passing, macOS Release/ad-hoc build and ARM64 unsigned iOS device Release compilation. Simulator Keychain operations are covered by a real Security.framework test, not a mock credential store. Physical-device installation, live Gmail authorization and on-device model generation remain unverified.
+
+## Movable iPad navigation
+
+On iPad, the floating navigation dock starts at the bottom center. Drag its grip to the left or right edge to dock it vertically; drag back toward the center to restore the horizontal dock. Its position is saved across launches. Mailboxes, search, compose, assistant and settings remain directly accessible. The dock has one native Liquid Glass surface and plain buttons, with no layered button backgrounds. Long-press the dock for position choices; VoiceOver exposes equivalent position actions on the grip. The iPhone retains its native toolbar navigation.
