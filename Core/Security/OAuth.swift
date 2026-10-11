@@ -97,7 +97,7 @@ public actor OAuthTokenService {
     public func save(_ token: OAuthToken, accountID: String) throws {
         let data = try JSONEncoder().encode(token); try credentials.write(String(decoding: data, as: UTF8.self), key: accountID + ".oauth")
     }
-    private func request(configuration: OAuthConfiguration, fields: [String: String]) async throws -> OAuthToken {
+    func tokenRequest(configuration: OAuthConfiguration, fields: [String: String]) throws -> URLRequest {
         guard configuration.tokenURL.scheme == "https", !configuration.clientID.isEmpty else { throw OAuthError.invalidConfiguration }
         var fields = fields; fields["client_id"] = configuration.clientID
         // Some desktop registrations require a provider-issued secret. Keep it in Keychain.
@@ -110,8 +110,12 @@ public actor OAuthTokenService {
             // must remain visible instead of silently omitting a stored secret.
         }
         var parts = URLComponents(); parts.queryItems = fields.keys.sorted().compactMap { key in fields[key].map { URLQueryItem(name: key, value: $0) } }
-        var request = URLRequest(url: configuration.tokenURL); request.httpMethod = "POST"; request.setValue("application/x-www-form-urlencoded; charset=utf-8", forHTTPHeaderField: "Content-Type")
+        var request = URLRequest(url: configuration.tokenURL, timeoutInterval: 30); request.httpMethod = "POST"; request.setValue("application/x-www-form-urlencoded; charset=utf-8", forHTTPHeaderField: "Content-Type")
         request.httpBody = Data((parts.percentEncodedQuery ?? "").replacingOccurrences(of: "+", with: "%2B").utf8)
+        return request
+    }
+    private func request(configuration: OAuthConfiguration, fields: [String: String]) async throws -> OAuthToken {
+        let request = try tokenRequest(configuration: configuration, fields: fields)
         let (data, response) = try await URLSession.shared.data(for: request)
         guard let response = response as? HTTPURLResponse else { throw OAuthError.rejected("The provider returned an invalid token response.") }
         guard (200...299).contains(response.statusCode) else {

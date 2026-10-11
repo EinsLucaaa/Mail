@@ -164,3 +164,43 @@ actor TestTransport: MailTransport {
     }
     @Test func htmlFallbackText() { #expect(HTMLText.extract("<style>hide</style><p>Gr&#252;&#xDF;e &amp; hello</p>").contains("Grüße & hello")) }
 }
+
+private struct OAuthRequestCredentials: CredentialStore {
+    var value: String?
+    var inaccessible = false
+    func read(_ key: String) throws -> String {
+        if inaccessible { throw KeychainError(status: -25308) }
+        guard key == "oauth.clientSecret.google", let value else { throw MailError.missingCredential }
+        return value
+    }
+    func write(_ value: String, key: String) throws { }
+    func remove(_ key: String) throws { }
+}
+@Suite("OAuth token requests") struct OAuthRequestTests {
+    private func configuration() throws -> OAuthConfiguration {
+        let url = try #require(URL(string: "https://oauth2.googleapis.com/token"))
+        return OAuthConfiguration(clientID: "desktop-client", authorizationURL: url, tokenURL: url, redirectURI: "http://127.0.0.1:1234/", scopes: [])
+    }
+    @Test func storedSecretIsSentWithBoundedTimeoutAndCorrectEncoding() async throws {
+        let service = OAuthTokenService(credentials: OAuthRequestCredentials(value: "  test+secret&=  "))
+        let request = try await service.tokenRequest(configuration: configuration(), fields: ["grant_type": "authorization_code", "code": "code+value", "code_verifier": "verifier"])
+        let body = String(decoding: try #require(request.httpBody), as: UTF8.self)
+        #expect(body.contains("client_secret=test%2Bsecret%26%3D"))
+        #expect(body.contains("client_id=desktop-client"))
+        #expect(body.contains("code=code%2Bvalue"))
+        #expect(request.timeoutInterval == 30)
+        #expect(request.httpMethod == "POST")
+    }
+    @Test func inaccessibleKeychainIsNotSilentlyTreatedAsMissingSecret() async throws {
+        let service = OAuthTokenService(credentials: OAuthRequestCredentials(value: nil, inaccessible: true))
+        do {
+            _ = try await service.tokenRequest(configuration: configuration(), fields: [:])
+            Issue.record("An inaccessible Keychain must fail before contacting Google")
+        } catch is KeychainError { }
+    }
+    @Test func publicClientCanOmitSecret() async throws {
+        let service = OAuthTokenService(credentials: OAuthRequestCredentials(value: nil))
+        let request = try await service.tokenRequest(configuration: configuration(), fields: [:])
+        #expect(!String(decoding: try #require(request.httpBody), as: UTF8.self).contains("client_secret"))
+    }
+}

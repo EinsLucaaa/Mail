@@ -10,6 +10,8 @@ struct AccountSetupView: View {
     @State private var provider = "Automatic / Custom"
     @State private var validate = true
     @State private var busy = false
+    @State private var connectionStatus = ""
+    @State private var connectionTask: Task<Void, Never>?
     @State private var error: String?
     @State private var oauth = OAuthAuthorizer()
     @State private var authorized = false
@@ -51,7 +53,14 @@ struct AccountSetupView: View {
                     } else {
                         Button(authorized ? "Signed In — Sign In Again…" : "Sign In with Provider…") {
                             busy = true; error = nil
-                            Task { do { try await oauth.authorize(account: account); authorized = true } catch { self.error = error.localizedDescription }; busy = false }
+                            connectionTask = Task {
+                                defer { busy = false; connectionTask = nil }
+                                do {
+                                    try await oauth.authorize(account: account) { connectionStatus = $0 }
+                                    authorized = true
+                                } catch is CancellationError { }
+                                catch { self.error = error.localizedDescription }
+                            }
                         }
                         Text("Requires your provider client ID and registered redirect URI in Advanced settings.").font(.caption).foregroundStyle(.secondary)
                     }
@@ -85,9 +94,9 @@ struct AccountSetupView: View {
                 if let error { Text(error).foregroundStyle(.red).textSelection(.enabled) }
             }.formStyle(.grouped).scrollContentBackground(.hidden).disabled(busy)
             HStack {
-                if busy { ProgressView().controlSize(.small); Text("Connecting…").foregroundStyle(.secondary) }
+                if busy { ProgressView().controlSize(.small); Text(LocalizedStringKey(connectionStatus)).foregroundStyle(.secondary) }
                 Spacer()
-                Button("Cancel") { oauth.cancel(); dismiss() }.keyboardShortcut(.cancelAction)
+                Button("Cancel") { connectionTask?.cancel(); oauth.cancel(); dismiss() }.keyboardShortcut(.cancelAction)
                 if step > 0 { Button("Back") { step -= 1 }.buttonStyle(MailGlassButtonStyle()).disabled(busy) }
                 if step < 2 {
                     Button("Continue", systemImage: "arrow.right") {
@@ -103,14 +112,20 @@ struct AccountSetupView: View {
                 } else {
                     Button(existing == nil ? "Add Account" : "Save") {
                         busy = true; error = nil
-                        Task {
-                            do { try await store.saveAccount(account, password: password, validate: validate); password = ""; dismiss() }
+                        connectionStatus = "Checking account…"
+                        connectionTask = Task {
+                            defer { busy = false; connectionTask = nil }
+                            do {
+                                try await store.saveAccount(account, password: password, validate: validate) { connectionStatus = $0 }
+                                try Task.checkCancellation()
+                                password = ""; dismiss()
+                            } catch is CancellationError { }
                             catch { self.error = error.localizedDescription }
-                            busy = false
                         }
                     }.buttonStyle(MailGlassButtonStyle()).keyboardShortcut(.defaultAction).disabled(busy)
                 }
             }.padding(20)
         }.mailSurface().frame(width: 580, height: 640).background(Color(nsColor: .textBackgroundColor)).onAppear { if let existing { account = existing } }
+            .onDisappear { connectionTask?.cancel(); oauth.cancel() }
     }
 }

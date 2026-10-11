@@ -150,7 +150,7 @@ final class MailStore {
         status = failures.isEmpty ? String(localized: "Up to date") : failures.joined(separator: "\n")
         if !failures.isEmpty { logger.error("Synchronization has \(failures.count) errors") }
     }
-    func saveAccount(_ account: Account, password: String, validate: Bool) async throws {
+    func saveAccount(_ account: Account, password: String, validate: Bool, progress: @MainActor (String) -> Void = { _ in }) async throws {
         guard let repository else { throw MailError.noAccount }
         try account.validate()
         let keychain = KeychainStore()
@@ -159,10 +159,22 @@ final class MailStore {
         do {
             if validate {
                 let transport = IMAPTransport(account: account)
-                do { try await transport.connect(); await transport.disconnect() }
-                catch { await transport.disconnect(); throw error }
-                try await SMTPTransport().validate(account: account)
+                progress("Checking incoming mail — IMAP…")
+                do { try await transport.connect(); await transport.disconnect(); try Task.checkCancellation() }
+                catch {
+                    await transport.disconnect()
+                    try Task.checkCancellation()
+                    throw MailError.operationConflict("Incoming mail (IMAP): \(error.localizedDescription)")
+                }
+                progress("Checking outgoing mail — SMTP…")
+                do { try await SMTPTransport().validate(account: account) }
+                catch {
+                    try Task.checkCancellation()
+                    throw MailError.operationConflict("Outgoing mail (SMTP): \(error.localizedDescription)")
+                }
             }
+            try Task.checkCancellation()
+            progress("Saving account…")
             try await repository.saveAccount(account)
         } catch {
             if account.authentication == .password && !password.isEmpty {
