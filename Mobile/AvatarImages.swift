@@ -180,7 +180,7 @@ struct MobileAvatar: View {
     var body: some View {
         ZStack {
             Circle().fill(.quaternary)
-            if let image { Image(uiImage: image).resizable().scaledToFit() }
+            if let image { Image(uiImage: image).resizable().scaledToFit().frame(width: 36, height: 36, alignment: .center) }
             else { Text(mobileSenderName(sender).split(separator: " ").prefix(2).compactMap { $0.first.map(String.init) }.joined()).font(.caption.weight(.medium)).foregroundStyle(.secondary) }
         }.frame(width: 36, height: 36).clipShape(.circle).accessibilityHidden(true)
             .task(id: "\(sender):\(remote):\(revision)") {
@@ -207,8 +207,10 @@ struct MobileAvatar: View {
             let config = WKWebViewConfiguration(); config.websiteDataStore = .nonPersistent(); config.defaultWebpagePreferences.allowsContentJavaScript = false
             let view = WKWebView(frame: CGRect(x: 0, y: 0, width: 128, height: 128), configuration: config)
             self.view = view; view.isOpaque = false; view.backgroundColor = .clear; view.navigationDelegate = self
+            view.scrollView.isScrollEnabled = false
+            view.scrollView.backgroundColor = .clear
             timeout = Task { try? await Task.sleep(for: .seconds(5)); if !Task.isCancelled { finish(nil) } }
-            view.loadHTMLString("<html><head><meta http-equiv=\"Content-Security-Policy\" content=\"default-src 'none'; style-src 'unsafe-inline'; script-src 'none'\"><style>html,body{margin:0;width:128px;height:128px}svg{width:128px;height:128px}</style></head><body>" + svg + "</body></html>", baseURL: nil)
+            view.loadHTMLString("<html><head><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\"><meta http-equiv=\"Content-Security-Policy\" content=\"default-src 'none'; style-src 'unsafe-inline'; script-src 'none'\"><style>html,body{margin:0;padding:0;width:100%;height:100%;overflow:hidden;background:transparent}body{display:grid;place-items:center}body>svg{display:block;width:100%!important;height:100%!important;max-width:100%;max-height:100%;margin:0!important;position:static!important}</style></head><body>" + svg + "</body></html>", baseURL: nil)
         }
     }
     func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {

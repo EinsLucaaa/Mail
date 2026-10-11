@@ -166,7 +166,17 @@ struct MobileMessageList: View {
                     }
                 }
             }
-            if store.hasMore { Button("Load More Messages") { Task { await store.reload(append: true) } }.disabled(store.isLoading) }
+            if store.hasMore {
+                Button { Task { await store.reload(append: true) } } label: {
+                    HStack {
+                        Spacer()
+                        if store.isLoading { ProgressView().controlSize(.small) }
+                        Text("Load More Messages")
+                        Spacer()
+                    }.padding(.vertical, 8)
+                }.disabled(store.isLoading)
+                    .listRowBackground(Color(uiColor: .secondarySystemBackground))
+            }
         }.listStyle(.plain).scrollContentBackground(.hidden)
             .background(Color(uiColor: .secondarySystemBackground)).refreshable { await store.synchronize() }
             .overlay { if store.messages.isEmpty && !drafts { if store.isLoading { ProgressView() } else if !store.search.isEmpty { ContentUnavailableView.search(text: store.search) } else { ContentUnavailableView { Label(store.accounts.isEmpty ? String(localized: "Add an account") : String(localized: "No messages"), systemImage: "tray") } description: { Text(store.accounts.isEmpty ? String(localized: "Connect your email account to get started.") : String(localized: "This mailbox is empty.")) } actions: { if store.accounts.isEmpty { Button("Add Account", systemImage: "plus") { store.showAccountSetup = true }.buttonStyle(.glass) } } } } }

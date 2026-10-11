@@ -33,6 +33,33 @@ import MailCore
         XCTAssertFalse(web.configuration.defaultWebpagePreferences.allowsContentJavaScript)
         XCTAssertGreaterThanOrEqual(web.bounds.height, 900)
     }
+    func testBIMISVGUsesAvatarViewportAndCentersWideLogo() async throws {
+        let svg = Data("<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 300 100' width='300' height='100'><rect width='300' height='100' fill='#ff0000'/></svg>".utf8)
+        let rendered = await MobileSVGRenderer.png(svg)
+        let data = try XCTUnwrap(rendered)
+        let image = try XCTUnwrap(UIImage(data: data)?.cgImage)
+        let width = image.width, height = image.height
+        var pixels = [UInt8](repeating: 0, count: width * height * 4)
+        let bounds: CGRect? = pixels.withUnsafeMutableBytes { bytes in
+            guard let context = CGContext(data: bytes.baseAddress, width: width, height: height, bitsPerComponent: 8, bytesPerRow: width * 4, space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { return nil }
+            context.draw(image, in: CGRect(x: 0, y: 0, width: width, height: height))
+            let buffer = bytes.bindMemory(to: UInt8.self)
+            var minX = width, minY = height, maxX = -1, maxY = -1
+            for y in 0..<height { for x in 0..<width {
+                let offset = (y * width + x) * 4
+                if buffer[offset] > 200 && buffer[offset + 1] < 50 && buffer[offset + 2] < 50 && buffer[offset + 3] > 200 {
+                    minX = min(minX, x); minY = min(minY, y); maxX = max(maxX, x); maxY = max(maxY, y)
+                }
+            } }
+            guard maxX >= minX else { return nil }
+            return CGRect(x: minX, y: minY, width: maxX - minX + 1, height: maxY - minY + 1)
+        }
+        let logo = try XCTUnwrap(bounds)
+        XCTAssertEqual(logo.midX / CGFloat(width), 0.5, accuracy: 0.03)
+        XCTAssertEqual(logo.midY / CGFloat(height), 0.5, accuracy: 0.03)
+        XCTAssertGreaterThan(logo.width / CGFloat(width), 0.95)
+        XCTAssertEqual(logo.width / logo.height, 3, accuracy: 0.15)
+    }
     func testBundledGoogleOAuthCallbackAndPKCE() throws {
         let bundle = Bundle.main
         XCTAssertEqual(bundle.bundleIdentifier, "dev.lucaaa.mail")
