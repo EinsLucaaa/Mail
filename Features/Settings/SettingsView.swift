@@ -194,15 +194,19 @@ struct AdvancedSettings: View {
     @AppStorage("microsoftRedirectURI") private var microsoftRedirect = "mailclient://oauth"
     var body: some View {
         Form {
-            Section("Google OAuth") { TextField("Client ID", text: $googleID); TextField("Redirect URI", text: $googleRedirect) }
+            Section("Google OAuth") {
+                TextField("Client ID", text: $googleID)
+                TextField("Redirect URI", text: $googleRedirect)
+                SecureField("Google Client Secret", text: $googleSecret)
+                Text("If Google reports a missing client_secret, copy the Client Secret from the same Desktop client in Google Auth Platform → Clients. Save below before signing in again. Stored only in Keychain.").font(.caption).foregroundStyle(.secondary)
+            }
             Section("Microsoft OAuth") { TextField("Client ID", text: $microsoftID); TextField("Redirect URI", text: $microsoftRedirect) }
             Section("Optional Provider Secrets — Keychain Only") {
-                SecureField("Google Client Secret", text: $googleSecret)
                 SecureField("Microsoft Client Secret", text: $microsoftSecret)
                 Button("Save Provider Secrets") {
                     do {
-                        if !googleSecret.isEmpty { try KeychainStore().write(googleSecret, key: "oauth.clientSecret.google") }
-                        if !microsoftSecret.isEmpty { try KeychainStore().write(microsoftSecret, key: "oauth.clientSecret.microsoft") }
+                        if !googleSecret.isEmpty { try KeychainStore().write(googleSecret.trimmingCharacters(in: .whitespacesAndNewlines), key: "oauth.clientSecret.google") }
+                        if !microsoftSecret.isEmpty { try KeychainStore().write(microsoftSecret.trimmingCharacters(in: .whitespacesAndNewlines), key: "oauth.clientSecret.microsoft") }
                         googleSecret = ""; microsoftSecret = ""; secretStatus = String(localized: "Saved in Keychain")
                     } catch { secretStatus = error.localizedDescription }
                 }

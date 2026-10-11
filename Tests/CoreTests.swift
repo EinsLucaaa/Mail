@@ -26,6 +26,10 @@ func seededRepository() async throws -> (MailRepository, Account, Folder, MailMe
         #expect(OAuthProviderFailure.message(for: "redirect_uri_mismatch").contains("Desktop app"))
         #expect(OAuthProviderFailure.message(for: "invalid_grant").contains("already been used"))
         #expect(!OAuthProviderFailure.message(for: "invalid_client").contains("client_secret"))
+        let missingSecret = OAuthProviderFailure.message(for: "invalid_request", description: "client_secret is missing; private response value")
+        #expect(missingSecret.contains("save it in Keychain"))
+        #expect(!missingSecret.contains("private response value"))
+        #expect(!OAuthProviderFailure.message(for: "invalid_client").contains("remove any"))
         let malformed = OAuthProviderFailure.message(for: "invalid_request", description: "Missing required parameter: code_verifier")
         #expect(malformed.contains("code_verifier")); #expect(!malformed.contains("Missing required parameter"))
     }

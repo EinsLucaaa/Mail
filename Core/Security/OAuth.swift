@@ -60,10 +60,13 @@ public enum OAuthProviderFailure {
         case "redirect_uri_mismatch":
             return "The OAuth client does not accept Mail’s loopback redirect. In Google Cloud, use a Desktop app OAuth client; keep Mail’s redirect URI set to http://127.0.0.1/. Do not add the temporary port."
         case "invalid_client":
-            return "Google rejected this OAuth client. Check that the client ID is for a Desktop app and remove any stale client secret from Mail’s Advanced settings."
+            return "Google rejected this OAuth client. Check that the client ID is for a Desktop app and that any saved client secret belongs to that same client."
         case "unauthorized_client":
             return "This OAuth client is not allowed to exchange authorization codes. Create or select a Desktop app OAuth client."
         case "invalid_request":
+            if description?.localizedCaseInsensitiveContains("client_secret") == true {
+                return "Google requires the Client Secret for this Desktop OAuth client. In Google Cloud → Google Auth Platform → Clients, open the same Desktop client as your Client ID. Copy its Client Secret into Mail → Settings → Advanced → Google OAuth, save it in Keychain, then start sign-in again."
+            }
             let parameters = ["code", "code_verifier", "client_id", "client_secret", "redirect_uri", "grant_type"]
                 .filter { description?.localizedCaseInsensitiveContains($0) == true }
             let detail = parameters.isEmpty ? "" : " Google’s error refers to: \(parameters.joined(separator: ", "))."
@@ -99,10 +102,16 @@ public actor OAuthTokenService {
         var fields = fields; fields["client_id"] = configuration.clientID
         // Some desktop registrations require a provider-issued secret. Keep it in Keychain.
         let provider = configuration.tokenURL.host == "oauth2.googleapis.com" ? "google" : "microsoft"
-        if let secret = try? credentials.read("oauth.clientSecret." + provider), !secret.isEmpty { fields["client_secret"] = secret }
+        do {
+            let secret = try credentials.read("oauth.clientSecret." + provider).trimmingCharacters(in: .whitespacesAndNewlines)
+            if !secret.isEmpty { fields["client_secret"] = secret }
+        } catch MailError.missingCredential {
+            // A secret is optional for public clients. Other Keychain failures
+            // must remain visible instead of silently omitting a stored secret.
+        }
         var parts = URLComponents(); parts.queryItems = fields.keys.sorted().compactMap { key in fields[key].map { URLQueryItem(name: key, value: $0) } }
         var request = URLRequest(url: configuration.tokenURL); request.httpMethod = "POST"; request.setValue("application/x-www-form-urlencoded; charset=utf-8", forHTTPHeaderField: "Content-Type")
-        request.httpBody = Data((parts.percentEncodedQuery ?? "").utf8)
+        request.httpBody = Data((parts.percentEncodedQuery ?? "").replacingOccurrences(of: "+", with: "%2B").utf8)
         let (data, response) = try await URLSession.shared.data(for: request)
         guard let response = response as? HTTPURLResponse else { throw OAuthError.rejected("The provider returned an invalid token response.") }
         guard (200...299).contains(response.statusCode) else {
