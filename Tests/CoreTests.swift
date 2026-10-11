@@ -22,6 +22,13 @@ func seededRepository() async throws -> (MailRepository, Account, Folder, MailMe
     @Test func invalidAccount() { var a = testAccount(); a.imapPort = 0; #expect(throws: MailError.self) { try a.validate() }; a.imapPort = 993; a.smtpHost = "smtp.example.com\nBAD"; #expect(throws: MailError.self) { try a.validate() } }
     @Test func addresses() throws { #expect(try AddressParser.addresses("\"Doe, Jane\" <jane@example.com>, john@example.com") == ["jane@example.com", "john@example.com"]); #expect(throws: MailError.self) { try AddressParser.addresses("jane@example.com\r\nBcc: thief@example.com") } }
     @Test func pkceRFCVector() { let pkce = PKCE(verifier: "dBjftJeZ4CVP-mB92K27uhbUJU1p1r_wW1gFWFOEjXk", state: "test"); #expect(pkce.challenge == "E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM") }
+    @Test func oauthProviderErrorsAreActionableAndDoNotEchoResponseBodies() {
+        #expect(OAuthProviderFailure.message(for: "redirect_uri_mismatch").contains("Desktop app"))
+        #expect(OAuthProviderFailure.message(for: "invalid_grant").contains("already been used"))
+        #expect(!OAuthProviderFailure.message(for: "invalid_client").contains("client_secret"))
+        let malformed = OAuthProviderFailure.message(for: "invalid_request", description: "Missing required parameter: code_verifier")
+        #expect(malformed.contains("code_verifier")); #expect(!malformed.contains("Missing required parameter"))
+    }
 }
 @Suite("MIME") struct MIMETests {
     @Test func unicodeRoundtripWithAttachments() throws {

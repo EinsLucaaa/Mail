@@ -47,6 +47,33 @@ public enum OAuthError: LocalizedError, Sendable {
         }
     }
 }
+
+/// User-facing guidance for the stable error identifiers returned by OAuth
+/// token endpoints. Provider response bodies are intentionally not surfaced:
+/// they may echo request fields, while these messages preserve the actionable
+/// distinction without exposing authorization codes or tokens.
+public enum OAuthProviderFailure {
+    public static func message(for code: String, description: String? = nil) -> String {
+        switch code {
+        case "invalid_grant":
+            return "Google rejected the authorization code. It may have expired or already been used; start sign-in again and keep the same Desktop client and callback."
+        case "redirect_uri_mismatch":
+            return "The OAuth client does not accept Mail’s loopback redirect. In Google Cloud, use a Desktop app OAuth client; keep Mail’s redirect URI set to http://127.0.0.1/. Do not add the temporary port."
+        case "invalid_client":
+            return "Google rejected this OAuth client. Check that the client ID is for a Desktop app and remove any stale client secret from Mail’s Advanced settings."
+        case "unauthorized_client":
+            return "This OAuth client is not allowed to exchange authorization codes. Create or select a Desktop app OAuth client."
+        case "invalid_request":
+            let parameters = ["code", "code_verifier", "client_id", "client_secret", "redirect_uri", "grant_type"]
+                .filter { description?.localizedCaseInsensitiveContains($0) == true }
+            let detail = parameters.isEmpty ? "" : " Google’s error refers to: \(parameters.joined(separator: ", "))."
+            return "Google rejected the token request as incomplete or malformed. Check the Desktop client ID and restart sign-in.\(detail)"
+        default:
+            return "Google rejected the token request (\(code)). Check the Desktop OAuth client and restart sign-in."
+        }
+    }
+}
+
 public actor OAuthTokenService {
     private let credentials: any CredentialStore
     public init(credentials: any CredentialStore = KeychainStore()) { self.credentials = credentials }
@@ -73,11 +100,16 @@ public actor OAuthTokenService {
         // Some desktop registrations require a provider-issued secret. Keep it in Keychain.
         let provider = configuration.tokenURL.host == "oauth2.googleapis.com" ? "google" : "microsoft"
         if let secret = try? credentials.read("oauth.clientSecret." + provider), !secret.isEmpty { fields["client_secret"] = secret }
-        var parts = URLComponents(); parts.queryItems = fields.map { URLQueryItem(name: $0.key, value: $0.value) }
-        var request = URLRequest(url: configuration.tokenURL); request.httpMethod = "POST"; request.setValue("application/x-www-form-urlencoded", forHTTPHeaderField: "Content-Type")
-        request.httpBody = Data((parts.percentEncodedQuery ?? "").replacingOccurrences(of: "+", with: "%2B").utf8)
+        var parts = URLComponents(); parts.queryItems = fields.keys.sorted().compactMap { key in fields[key].map { URLQueryItem(name: key, value: $0) } }
+        var request = URLRequest(url: configuration.tokenURL); request.httpMethod = "POST"; request.setValue("application/x-www-form-urlencoded; charset=utf-8", forHTTPHeaderField: "Content-Type")
+        request.httpBody = Data((parts.percentEncodedQuery ?? "").utf8)
         let (data, response) = try await URLSession.shared.data(for: request)
-        guard let response = response as? HTTPURLResponse, (200...299).contains(response.statusCode) else { throw OAuthError.rejected("The provider rejected the token request. Check the client ID and redirect URI.") }
+        guard let response = response as? HTTPURLResponse else { throw OAuthError.rejected("The provider returned an invalid token response.") }
+        guard (200...299).contains(response.statusCode) else {
+            struct ProviderError: Decodable { var error: String; var error_description: String? }
+            let providerError = try? JSONDecoder().decode(ProviderError.self, from: data)
+            throw OAuthError.rejected(OAuthProviderFailure.message(for: providerError?.error ?? "unknown_error", description: providerError?.error_description))
+        }
         struct Response: Decodable { var access_token: String; var refresh_token: String?; var expires_in: Double? }
         let result = try JSONDecoder().decode(Response.self, from: data)
         return OAuthToken(accessToken: result.access_token, refreshToken: result.refresh_token, expiresAt: Date().addingTimeInterval(result.expires_in ?? 3600))
