@@ -4,6 +4,24 @@ import MailCore
 @testable import MailMobile
 
 @MainActor final class MailMobileTests: XCTestCase {
+    func testBundledGoogleOAuthCallbackAndPKCE() throws {
+        let bundle = Bundle.main
+        XCTAssertEqual(bundle.bundleIdentifier, "dev.lucaaa.mail")
+        let id = try XCTUnwrap(bundle.object(forInfoDictionaryKey: "GoogleIOSClientID") as? String)
+        XCTAssertTrue(id.hasSuffix(".apps.googleusercontent.com"))
+        let scheme = "com.googleusercontent.apps." + id.replacingOccurrences(of: ".apps.googleusercontent.com", with: "")
+        let registrations = bundle.object(forInfoDictionaryKey: "CFBundleURLTypes") as? [[String: Any]] ?? []
+        XCTAssertTrue(registrations.flatMap { $0["CFBundleURLSchemes"] as? [String] ?? [] }.contains(scheme))
+        let configuration = try OAuthPreferences.configuration(for: .googleOAuth)
+        XCTAssertEqual(configuration.clientID, id)
+        XCTAssertEqual(configuration.redirectURI, scheme + ":/oauthredirect")
+        let pkce = try PKCE()
+        let url = try pkce.authorizationURL(configuration: configuration)
+        let parameters = try XCTUnwrap(URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems)
+        XCTAssertEqual(parameters.first { $0.name == "code_challenge_method" }?.value, "S256")
+        XCTAssertEqual(parameters.first { $0.name == "state" }?.value, pkce.state)
+        XCTAssertFalse(parameters.contains { $0.name == "client_secret" })
+    }
     func testRichTextExportPreservesFormattingAndEscapesContent() {
         let font = UIFont.boldSystemFont(ofSize: 16)
         let content = NSAttributedString(string: "Hello <world> & Grüße", attributes: [.font: font, .underlineStyle: 1])

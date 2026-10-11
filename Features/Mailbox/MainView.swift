@@ -239,16 +239,8 @@ struct ReadingSpaceView: View {
     @Environment(\.openWindow) private var openWindow
     var body: some View {
         VStack(spacing: 22) {
-            GlassEffectContainer(spacing: 16) {
-                HStack(spacing: 16) {
-                    Image(systemName: "tray").font(.system(size: 22, weight: .light))
-                        .frame(width: 58, height: 58).glassEffect(.regular, in: .circle)
-                    Image(systemName: "envelope.open").font(.system(size: 34, weight: .light))
-                        .frame(width: 88, height: 88).glassEffect(.regular, in: .rect(cornerRadius: 26))
-                    Image(systemName: "paperplane").font(.system(size: 22, weight: .light))
-                        .frame(width: 58, height: 58).glassEffect(.regular, in: .circle)
-                }.foregroundStyle(.secondary).accessibilityHidden(true)
-            }
+            Image("MailBrand").resizable().scaledToFit().frame(width: 88, height: 88)
+                .accessibilityHidden(true)
             VStack(spacing: 8) {
                 Text("Your Reading Space").font(.system(size: 26, weight: .semibold)).tracking(-0.7)
                 Text("Select a message. Take your time.").font(.system(size: 13)).foregroundStyle(.secondary)

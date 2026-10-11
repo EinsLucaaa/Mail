@@ -14,7 +14,7 @@ The existing project now contains a native `MailMobile` target. It shares the IM
 ```sh
 ./scripts/build-ios.sh
 xcrun simctl install booted dist/iOSSimulator/Mail.app
-xcrun simctl launch booted local.mail.native.ios
+xcrun simctl launch booted dev.lucaaa.mail
 ```
 
 Output: `dist/iOSSimulator/Mail.app`. Simulator builds are ad-hoc signed with simulator-only application/Keychain entitlements; no Apple account or certificate is needed. Do not disable simulator signing: credential storage requires an application identifier. Physical-device builds use Xcode provisioning instead. Run tests with:
@@ -28,7 +28,7 @@ No production sample emails or fake AI responses are included. Start by adding a
 ## Install on your own iPhone/iPad for free
 
 1. Open `Mail.xcodeproj` in Xcode. Add your Apple Account under **Xcode → Settings → Accounts**.
-2. Select the **MailMobile** target, **Signing & Capabilities**, automatic signing and your **Personal Team**. Choose a unique bundle identifier, such as `yourname.mail.ios`.
+2. Select the **MailMobile** target, **Signing & Capabilities**, automatic signing and your **Personal Team**. Choose a unique bundle identifier, such as `dev.lucaaa.mail`.
 3. Connect and trust your iPhone or iPad. Enable Developer Mode if requested, select it as the run destination and run the **MailMobile** scheme.
 4. Trust your development identity on the device if iOS requests it.
 
@@ -37,13 +37,15 @@ Free Personal Team provisioning expires after seven days; rebuild/reinstall thro
 Alternatively, after configuring Xcode signing:
 
 ```sh
-APPLE_TEAM_ID=YOUR_TEAM_ID IOS_BUNDLE_ID=yourname.mail.ios ./scripts/build-ios.sh device
+APPLE_TEAM_ID=YOUR_TEAM_ID IOS_BUNDLE_ID=dev.lucaaa.mail ./scripts/build-ios.sh device
 xcrun devicectl device install app --device DEVICE_ID dist/iOSDevice/Mail.app
 ```
 
 `./scripts/build-ios.sh unsigned-device` only verifies a device-architecture build and produces `dist/iOSUnsigned/Mail.app`; this is not an installable bypass for signing.
 
 ## Gmail OAuth on iOS
+
+See the [step-by-step Google setup](Google-iOS.md). The supplied public iOS client ID is already stored in `Mobile/GoogleOAuth.xcconfig`; default builds register its callback automatically.
 
 Create a separate **iOS OAuth client** in Google Auth Platform. Its bundle ID must match the mobile build. Enable/configure consent-screen access and Gmail's `https://mail.google.com/` scope, plus the requested OpenID profile scopes. Add yourself as a test user when necessary. Do not use the Mac's Desktop OAuth client or put a client secret in the mobile app.
 
@@ -52,7 +54,7 @@ Build with the iOS client ID:
 ```sh
 GOOGLE_IOS_CLIENT_ID='YOUR_ID.apps.googleusercontent.com' ./scripts/build-ios.sh
 # Or, for your device:
-APPLE_TEAM_ID=YOUR_TEAM_ID IOS_BUNDLE_ID=yourname.mail.ios \
+APPLE_TEAM_ID=YOUR_TEAM_ID IOS_BUNDLE_ID=dev.lucaaa.mail \
 GOOGLE_IOS_CLIENT_ID='YOUR_ID.apps.googleusercontent.com' ./scripts/build-ios.sh device
 ```
 
@@ -83,7 +85,7 @@ Official references: [Apple membership comparison](https://developer.apple.com/s
 
 ### Verification for this port
 
-Verified with Xcode 27 on 11 October 2026: iPhone 17 Pro and iPad Pro 11-inch simulator launch (iOS/iPadOS 26.5), seven hosted iOS tests passing, 66 shared core tests passing, macOS Release/ad-hoc build and ARM64 unsigned iOS device Release compilation. Simulator Keychain operations are covered by a real Security.framework test, not a mock credential store. Physical-device installation, live Gmail authorization and on-device model generation remain unverified.
+Verified with Xcode 27 on 11 October 2026: iPhone 17 Pro and iPad Pro 11-inch simulator launch (iOS/iPadOS 26.5), eight hosted iOS tests passing (including bundled Google callback and PKCE configuration), 66 shared core tests passing, macOS Release/ad-hoc build and ARM64 unsigned iOS device Release compilation. Simulator Keychain operations are covered by a real Security.framework test, not a mock credential store. Physical-device installation, live Gmail authorization and on-device model generation remain unverified.
 
 ## Movable iPad navigation
 

@@ -411,3 +411,8 @@
 "Right Edge" = "Rechter Rand";
 "Move Navigation Bar" = "Navigationsleiste verschieben";
 "Drag to the left or right edge, or use the position actions." = "An den linken oder rechten Rand ziehen oder die Positionsaktionen verwenden.";
+
+/* Mail visual identity */
+"Your mail. Your space." = "Deine Mails. Dein Raum.";
+"Connect an account. Read, write and keep your mail on this device." = "Verbinde einen Account. Lies und schreibe Mails — gespeichert auf diesem Gerät.";
+"Private by design" = "Privatsphäre von Anfang an";

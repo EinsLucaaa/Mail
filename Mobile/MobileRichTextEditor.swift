@@ -55,7 +55,7 @@ struct MobileRichTextEditor: UIViewRepresentable {
     let controller: MobileEditorController
     func makeCoordinator() -> Coordinator { Coordinator(draft: $draft, controller: controller) }
     func makeUIView(context: Context) -> UITextView {
-        let view = UITextView(); view.font = .preferredFont(forTextStyle: .body); view.textColor = .label; view.backgroundColor = .systemBackground
+        let view = UITextView(); view.font = .preferredFont(forTextStyle: .body); view.textColor = .label; view.backgroundColor = .secondarySystemBackground
         view.adjustsFontForContentSizeCategory = true; view.allowsEditingTextAttributes = true
         view.autocorrectionType = .yes; view.spellCheckingType = .yes
         view.textContainerInset = UIEdgeInsets(top: 16, left: 16, bottom: 16, right: 16)

@@ -7,7 +7,7 @@ struct SidebarView: View {
         VStack(spacing: 0) {
             VStack(alignment: .leading, spacing: 16) {
                 HStack(spacing: 10) {
-                    Image(systemName: "envelope.fill").font(.system(size: 19, weight: .medium))
+                    Image("MailBrand").resizable().scaledToFit().frame(width: 32, height: 32).accessibilityHidden(true)
                     Text("Mail").font(.system(size: 24, weight: .semibold)).tracking(-0.7)
                     Spacer()
                 }

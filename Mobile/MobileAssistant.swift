@@ -36,14 +36,14 @@ struct MobileAssistant: View {
                     }.padding()
                 }
                 HStack {
-                    TextField("Ask or search emails", text: $question, axis: .vertical).lineLimit(1...4).textFieldStyle(.roundedBorder)
+                    TextField("Ask or search emails", text: $question, axis: .vertical).lineLimit(1...4).textFieldStyle(.plain).padding(.horizontal, 16).padding(.vertical, 12).glassEffect(in: .capsule)
                     Button("Ask", systemImage: "arrow.up") { store.ai.ask(question, store: store); question = "" }.labelStyle(.iconOnly).disabled(store.ai.generating || question.isEmpty)
                 }.padding()
                 HStack { Button("Smart Search", systemImage: "magnifyingglass") {
                     let input = question; searchTask = Task { do { guard let service = store.ai.service else { return }; store.search = try await service.search(input).query(); store.scope = .allInboxes; await store.reload(); dismiss() } catch { store.ai.error = error.localizedDescription } }
                 }.disabled(question.isEmpty || store.ai.generating); Spacer(); Text("On-device · Read-only mailbox access").font(.caption2).foregroundStyle(.secondary) }.padding(.horizontal)
             }
-        }.navigationTitle("Assistant").toolbar {
+        }.background(Color(uiColor: .secondarySystemBackground)).navigationTitle("Assistant").toolbar {
             ToolbarItem(placement: .cancellationAction) { Button("Done") { dismiss() } }
             ToolbarItemGroup(placement: .topBarTrailing) { Button("New Conversation", systemImage: "plus.bubble") { store.ai.clearConversation() }; if store.ai.generating { Button("Cancel") { store.ai.cancel() } } }
         }.task { await store.ai.refreshAvailability() }.onDisappear { searchTask?.cancel(); store.ai.cancel() }

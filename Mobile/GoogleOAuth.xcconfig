@@ -1,0 +1,4 @@
+// Public iOS OAuth client registered for dev.lucaaa.mail.
+// OAuth client IDs are identifiers, not credentials. Do not put secrets here.
+GOOGLE_IOS_CLIENT_ID = 1022008814133-qkjehjd92q6n702a6h5o4q43qmmttrt9.apps.googleusercontent.com
+GOOGLE_REVERSED_CLIENT_ID = com.googleusercontent.apps.1022008814133-qkjehjd92q6n702a6h5o4q43qmmttrt9

@@ -33,10 +33,24 @@ struct MobileMainView: View {
                     Button("Add Account", systemImage: "plus") { store.showAccountSetup = true }
                 }
             }.navigationTitle("Mail").listStyle(.sidebar)
-                .toolbar { ToolbarItem(placement: .bottomBar) { Button("Settings", systemImage: "gearshape") { settings = true } } }
+                .navigationSplitViewColumnWidth(min: 220, ideal: 260, max: 320)
+                .navigationBarTitleDisplayMode(.inline)
+                .toolbar {
+                    ToolbarItem(placement: .principal) {
+                        HStack(spacing: 8) {
+                            Image("MailBrand").resizable().scaledToFit().frame(width: 26, height: 26).accessibilityHidden(true)
+                            Text("Mail").font(.headline)
+                        }
+                    }
+                    ToolbarItem(placement: .bottomBar) { Button("Settings", systemImage: "gearshape") { settings = true } }
+                }
         } content: {
             MobileMessageList(composer: $composer).navigationTitle(store.title)
+                .navigationBarTitleDisplayMode(usesDock ? .inline : .large)
+                .navigationSplitViewColumnWidth(min: 280, ideal: 340, max: 420)
                 .searchable(text: $store.search, isPresented: $searchPresented, prompt: "Search all accounts")
+                .toolbarBackground(Color(uiColor: .secondarySystemBackground), for: .bottomBar)
+                .toolbarBackground(.visible, for: .bottomBar)
                 .toolbar {
                     ToolbarItemGroup(placement: .topBarTrailing) {
                         if !usesDock {
@@ -48,10 +62,14 @@ struct MobileMainView: View {
         } detail: {
             if let message = store.selectedMessage {
                 MobileMessageDetail(message: message, composer: $composer).id(message.id)
+            } else if store.accounts.isEmpty {
+                MailWelcomeView { store.showAccountSetup = true }
             } else {
-                ContentUnavailableView { Label(store.accounts.isEmpty ? String(localized: "Add an account") : String(localized: "Select a message"), systemImage: "envelope") } description: { Text(store.accounts.isEmpty ? String(localized: "Connect your email account to get started.") : String(localized: "Your messages are stored on this device.")) } actions: { if store.accounts.isEmpty { Button("Add Account", systemImage: "plus") { store.showAccountSetup = true }.buttonStyle(.glass) } }
+                ContentUnavailableView("Select a message", systemImage: "envelope.open", description: Text("Your messages are stored on this device."))
+                    .background(Color(uiColor: .secondarySystemBackground))
             }
         }
+        .background(Color(uiColor: .secondarySystemBackground).ignoresSafeArea())
         .safeAreaInset(edge: .leading, spacing: 0) {
             if usesDock && dockPlacement == "left" { Color.clear.frame(width: 84).allowsHitTesting(false) }
         }
@@ -101,7 +119,7 @@ struct MobileMainView: View {
         }
     }
     private func mailbox(_ title: String, _ symbol: String, _ scope: MailScope) -> some View {
-        HStack { Label(LocalizedStringKey(title), systemImage: symbol); Spacer(); if let count = count(scope), count > 0 { Text(count, format: .number).font(.caption).foregroundStyle(.secondary) } }.tag(scope)
+        HStack { Label(LocalizedStringKey(title), systemImage: symbol); Spacer(); if let count = count(scope), count > 0 { Text(count, format: .number).monospacedDigit().font(.caption).foregroundStyle(.secondary) } }.tag(scope)
     }
     private func count(_ scope: MailScope) -> Int? {
         if case .role(.drafts) = scope { return store.drafts.filter { $0.status == "draft" }.count }
@@ -148,10 +166,11 @@ struct MobileMessageList: View {
                 }
             }
             if store.hasMore { Button("Load More Messages") { Task { await store.reload(append: true) } }.disabled(store.isLoading) }
-        }.listStyle(.plain).refreshable { await store.synchronize() }
+        }.listStyle(.plain).scrollContentBackground(.hidden)
+            .background(Color(uiColor: .secondarySystemBackground)).refreshable { await store.synchronize() }
             .overlay { if store.messages.isEmpty && !drafts { if store.isLoading { ProgressView() } else if !store.search.isEmpty { ContentUnavailableView.search(text: store.search) } else { ContentUnavailableView { Label(store.accounts.isEmpty ? String(localized: "Add an account") : String(localized: "No messages"), systemImage: "tray") } description: { Text(store.accounts.isEmpty ? String(localized: "Connect your email account to get started.") : String(localized: "This mailbox is empty.")) } actions: { if store.accounts.isEmpty { Button("Add Account", systemImage: "plus") { store.showAccountSetup = true }.buttonStyle(.glass) } } } } }
             .safeAreaInset(edge: .bottom) {
-                HStack { if store.isSyncing { ProgressView().controlSize(.mini) }; Text(store.status.isEmpty ? String(localized: "Stored on this device") : store.status).lineLimit(1); Spacer(); Button("Refresh", systemImage: "arrow.clockwise") { Task { await store.synchronize() } }.labelStyle(.iconOnly).disabled(store.isSyncing) }.font(.caption).foregroundStyle(.secondary).padding(.horizontal).frame(height: 34).background(.background)
+                HStack { if store.isSyncing { ProgressView().controlSize(.mini) }; Text(store.status.isEmpty ? String(localized: "Stored on this device") : store.status).lineLimit(1); Spacer(); Button("Refresh", systemImage: "arrow.clockwise") { Task { await store.synchronize() } }.labelStyle(.iconOnly).disabled(store.isSyncing) }.font(.caption).foregroundStyle(.secondary).padding(.horizontal).frame(height: 34).background(Color(uiColor: .secondarySystemBackground))
             }
             .toolbar {
                 ToolbarItem(placement: .topBarTrailing) {
@@ -173,7 +192,7 @@ struct MobileMessageRow: View {
                 SearchMarkedText(value: message.preview, query: store.search).font(.caption).foregroundStyle(.secondary).lineLimit(2)
                 HStack { if !message.isRead { Image(systemName: "circle.fill").font(.system(size: 6)) }; if message.isStarred { Image(systemName: "star.fill") }; if message.hasAttachments { Image(systemName: "paperclip") } }.font(.caption2).foregroundStyle(.secondary)
             }
-        }.padding(.vertical, 6).accessibilityElement(children: .combine)
+        }.padding(.vertical, 10).accessibilityElement(children: .combine)
     }
 }
 func mobileSenderName(_ sender: String) -> String { sender.components(separatedBy: "<").first?.trimmingCharacters(in: .whitespacesAndNewlines).replacingOccurrences(of: "\"", with: "") ?? sender }

@@ -3,13 +3,15 @@ set -euo pipefail
 PROJECT_ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$PROJECT_ROOT"
 BUILD_KIND="${1:-simulator}"
-CLIENT_ID="${GOOGLE_IOS_CLIENT_ID:-}"
+CONFIGURED_CLIENT_ID="$(sed -n 's/^GOOGLE_IOS_CLIENT_ID = //p' Mobile/GoogleOAuth.xcconfig)"
+CLIENT_ID="${GOOGLE_IOS_CLIENT_ID:-$CONFIGURED_CLIENT_ID}"
 REVERSED_ID="com.googleusercontent.apps.configure-before-device-sign-in"
 if [[ -n "$CLIENT_ID" ]]; then
   [[ "$CLIENT_ID" == *.apps.googleusercontent.com ]] || { echo 'GOOGLE_IOS_CLIENT_ID must be a Google iOS OAuth client ID.' >&2; exit 1; }
   REVERSED_ID="com.googleusercontent.apps.${CLIENT_ID%.apps.googleusercontent.com}"
 fi
-ARGS=(-project Mail.xcodeproj -scheme MailMobile -configuration Release -derivedDataPath DerivedDataMobile -clonedSourcePackagesDirPath .build/xcode-packages "GOOGLE_IOS_CLIENT_ID=$CLIENT_ID" "GOOGLE_REVERSED_CLIENT_ID=$REVERSED_ID")
+BUNDLE_ID="${IOS_BUNDLE_ID:-dev.lucaaa.mail}"
+ARGS=("PRODUCT_BUNDLE_IDENTIFIER=$BUNDLE_ID" -project Mail.xcodeproj -scheme MailMobile -configuration Release -derivedDataPath DerivedDataMobile -clonedSourcePackagesDirPath .build/xcode-packages "GOOGLE_IOS_CLIENT_ID=$CLIENT_ID" "GOOGLE_REVERSED_CLIENT_ID=$REVERSED_ID")
 case "$BUILD_KIND" in
   simulator)
     xcodebuild "${ARGS[@]}" -destination 'generic/platform=iOS Simulator' ARCHS=arm64 CODE_SIGNING_ALLOWED=YES CODE_SIGN_IDENTITY=- DEVELOPMENT_TEAM= build
@@ -18,7 +20,7 @@ case "$BUILD_KIND" in
     ;;
   device)
     : "${APPLE_TEAM_ID:?Set APPLE_TEAM_ID to your free Personal Team ID from Xcode.}"
-    xcodebuild "${ARGS[@]}" -destination 'generic/platform=iOS' -allowProvisioningUpdates "DEVELOPMENT_TEAM=$APPLE_TEAM_ID" "PRODUCT_BUNDLE_IDENTIFIER=${IOS_BUNDLE_ID:-local.mail.native.ios}" build
+    xcodebuild "${ARGS[@]}" -destination 'generic/platform=iOS' -allowProvisioningUpdates "DEVELOPMENT_TEAM=$APPLE_TEAM_ID" "PRODUCT_BUNDLE_IDENTIFIER=${IOS_BUNDLE_ID:-dev.lucaaa.mail}" build
     SOURCE_APP="$PROJECT_ROOT/DerivedDataMobile/Build/Products/Release-iphoneos/Mail.app"
     OUTPUT="$PROJECT_ROOT/dist/iOSDevice/Mail.app"
     ;;

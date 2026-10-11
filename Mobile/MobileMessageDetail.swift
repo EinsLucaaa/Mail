@@ -24,9 +24,9 @@ struct MobileMessageDetail: View {
     var body: some View {
         VStack(spacing: 0) {
             ScrollView {
-                VStack(alignment: .leading, spacing: 12) {
+                VStack(alignment: .leading, spacing: 16) {
                     SearchMarkedText(value: message.subject, query: store.search).font(.title2.bold()).textSelection(.enabled)
-                    HStack { MobileAvatar(sender: message.sender); VStack(alignment: .leading) { Text(message.sender).font(.subheadline); Text(message.recipients).font(.caption).foregroundStyle(.secondary) }; Spacer() }
+                    HStack { MobileAvatar(sender: message.sender); VStack(alignment: .leading) { Text(message.sender).font(.subheadline.weight(.medium)); Text(message.recipients).font(.caption).foregroundStyle(.secondary) }; Spacer() }
                     Text(message.date, format: .dateTime).font(.caption).foregroundStyle(.secondary)
                     HStack {
                         if content?.html != nil {
@@ -64,7 +64,7 @@ struct MobileMessageDetail: View {
                 }
             } else if failure == nil { ProgressView("Loading Message…").frame(maxWidth: .infinity, maxHeight: .infinity) }
             else { Button("Try Again") { Task { await load() } } }
-        }.navigationBarTitleDisplayMode(.inline).id(message.id).quickLookPreview($attachment)
+        }.background(Color(uiColor: .secondarySystemBackground)).navigationBarTitleDisplayMode(.inline).id(message.id).quickLookPreview($attachment)
             .toolbar {
                 ToolbarItemGroup(placement: .bottomBar) {
                     Menu("Reply", systemImage: "arrowshape.turn.up.left") { Button("Reply") { compose("reply") }; Button("Reply All") { compose("replyAll") }; Button("Forward") { compose("forward") } }

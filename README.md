@@ -18,7 +18,7 @@ Open `Mail.xcodeproj` to develop in Xcode. The checked-in project can be regener
 
 ## iPhone and iPad
 
-The same Xcode project includes the native **MailMobile** scheme. Build the simulator app with `./scripts/build-ios.sh`; build a device-architecture check with `./scripts/build-ios.sh unsigned-device`. See [iOS setup](Docs/iOS.md) for free Personal Team installation, seven-day signing limitations, mobile features and the separate Google iOS OAuth registration. The Mac build remains `./scripts/build.sh`.
+The same Xcode project includes the native **MailMobile** scheme. Build the simulator app with `./scripts/build-ios.sh`; build a device-architecture check with `./scripts/build-ios.sh unsigned-device`. The mobile bundle ID is `dev.lucaaa.mail`; see [Google iOS OAuth setup](Docs/Google-iOS.md) and [iOS setup](Docs/iOS.md) for free Personal Team installation, seven-day signing limitations, mobile features and the separate Google iOS OAuth registration. The Mac build remains `./scripts/build.sh`.
 
 ## Connect email
 
@@ -133,3 +133,5 @@ Optional live logo verification (public PayPal DNS/certificate, no credentials):
 ```sh
 MAIL_BIMI_INTEGRATION=1 swift test --scratch-path .build/out --filter publicBIMICertificateLoadsThroughNativeDNSAndSVGDecoder
 ```
+
+The shared layered Icon Composer source and native appearance choices are documented in [Design](Docs/Design.md).
