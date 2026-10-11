@@ -5,7 +5,7 @@ import MailCore
     @NSApplicationDelegateAdaptor(AppDelegate.self) private var delegate
     @State private var store = MailStore()
     @AppStorage("appearance") private var appearance = "system"
-    init() { UserDefaults.standard.register(defaults: ["aiEnabled": true, "aiSummaries": true, "aiActionItems": true, "syncInterval": 120, "syncOnLaunch": true, "undoSendDelay": 10, "blockRemoteImages": true, "dockBadge": true, "composeFontSize": 14, "googleRedirectURI": "http://127.0.0.1/", "microsoftRedirectURI": "mailclient://oauth"]) }
+    init() { UserDefaults.standard.register(defaults: ["senderDomainIcons": true, "aiEnabled": true, "aiSummaries": true, "aiActionItems": true, "syncInterval": 120, "syncOnLaunch": true, "undoSendDelay": 10, "blockRemoteImages": true, "dockBadge": true, "composeFontSize": 14, "googleRedirectURI": "http://127.0.0.1/", "microsoftRedirectURI": "mailclient://oauth"]) }
     var body: some Scene {
         WindowGroup("Mail", id: "main") {
             MainView(delegate: delegate).environment(store).mailSurface().preferredColorScheme(appearance == "light" ? .light : appearance == "dark" ? .dark : nil)

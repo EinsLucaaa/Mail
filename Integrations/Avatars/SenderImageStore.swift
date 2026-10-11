@@ -1,4 +1,5 @@
 import Foundation
+import AppKit
 import Contacts
 import ImageIO
 import Darwin
@@ -13,6 +14,7 @@ actor SenderImageStore {
     static let shared = SenderImageStore()
     private var cache: [String: Data] = [:]
     private var failed: Set<String> = []
+    private var accountFailures: [String: Date] = [:]
     private var inFlight: [String: Task<Data?, Never>] = [:]
     private var active = 0
     private let session: URLSession
@@ -43,10 +45,20 @@ actor SenderImageStore {
         if failed.contains(host) { return nil }
         if let task = inFlight[host] { return await task.value }
         // Visible rows only; cap concurrent network work and retry on a later appearance.
-        guard active < 3 else { return nil }
+        while active >= 3 {
+            do { try await Task.sleep(for: .milliseconds(150)); try Task.checkCancellation() } catch { return nil }
+        }
+        if let data = cache[host] { return data }
+        if let task = inFlight[host] { return await task.value }
         active += 1
         let session = self.session
         let task = Task<Data?, Never> {
+            if let record = await BIMIDiscovery.record(domain: host) {
+                if let certificate = record.certificateURL,
+                   let data = await Self.fetch(certificate, session: session, bimi: true, certificate: true) { return data }
+                if let logo = record.logoURL,
+                   let data = await Self.fetch(logo, session: session, bimi: true) { return data }
+            }
             for url in urls {
                 guard !Task.isCancelled else { return nil }
                 if let data = await Self.fetch(url, session: session) { return data }
@@ -59,13 +71,49 @@ actor SenderImageStore {
         if let result { remember(result, key: host) } else { failed.insert(host) }
         return result
     }
-    func clear() {
-        inFlight.values.forEach { $0.cancel() }; cache.removeAll(); failed.removeAll()
+    func accountImage(_ account: Account) async -> Data? {
+        let key = "account:" + account.id
+        if let data = cache[key] { return data }
+        if let failure = accountFailures[key], Date().timeIntervalSince(failure) < 300 { return await image(sender: account.email, remote: false) }
+        if let task = inFlight[key] { return await task.value }
+        guard account.authentication == .googleOAuth else { return await image(sender: account.email, remote: false) }
+        let session = self.session
+        let task = Task<Data?, Never> {
+            do {
+                let token = try await OAuthTokenService().accessToken(account: account, configuration: OAuthPreferences.configuration(for: account.authentication))
+                guard let endpoint = URL(string: "https://openidconnect.googleapis.com/v1/userinfo") else { return nil }
+                var request = URLRequest(url: endpoint)
+                request.setValue("Bearer " + token, forHTTPHeaderField: "Authorization")
+                let (bytes, response) = try await session.bytes(for: request)
+                guard (response as? HTTPURLResponse)?.statusCode == 200 else { return nil }
+                var data = Data()
+                for try await byte in bytes {
+                    try Task.checkCancellation()
+                    guard data.count < 32_000 else { return nil }; data.append(byte)
+                }
+                let profile = try JSONDecoder().decode(GoogleAccountProfile.self, from: data)
+                guard let picture = profile.pictureURL(for: account.email) else { return nil }
+                return await Self.fetch(picture, session: session)
+            } catch { return nil }
+        }
+        inFlight[key] = task
+        let data = await task.value; inFlight[key] = nil
+        if let data { remember(data, key: key); return data }
+        if !task.isCancelled { accountFailures[key] = Date() }
+        return await image(sender: account.email, remote: false)
     }
-    private nonisolated static func fetch(_ url: URL, session: URLSession) async -> Data? {
+    func invalidateAccountImage(_ accountID: String) {
+        let key = "account:" + accountID
+        cache[key] = nil; accountFailures[key] = nil
+        inFlight[key]?.cancel()
+    }
+    func clear() {
+        inFlight.values.forEach { $0.cancel() }; cache.removeAll(); failed.removeAll(); accountFailures.removeAll()
+    }
+    private nonisolated static func fetch(_ url: URL, session: URLSession, bimi: Bool = false, certificate: Bool = false) async -> Data? {
         guard let host = url.host, await Task.detached(operation: { publicHost(host) }).value else { return nil }
         do {
-            var request = URLRequest(url: url); request.setValue("image/*", forHTTPHeaderField: "Accept")
+            var request = URLRequest(url: url); request.setValue(certificate ? "application/x-pem-file, application/pkix-cert, text/plain" : "image/*", forHTTPHeaderField: "Accept")
             let (bytes, response) = try await session.bytes(for: request)
             guard let http = response as? HTTPURLResponse, http.statusCode == 200,
                   response.expectedContentLength <= 512_000 else { return nil }
@@ -73,6 +121,15 @@ actor SenderImageStore {
             for try await byte in bytes {
                 try Task.checkCancellation()
                 guard data.count < 512_000 else { return nil }; data.append(byte)
+            }
+            if certificate {
+                guard let svg = BIMICertificateLogo.svg(from: data) else { return nil }; data = svg
+            }
+            if bimi {
+                guard BIMISVG.isSafe(data) else { return nil }
+                // macOS decodes self-contained SVG natively through NSImage.
+                guard let raster = await MainActor.run(body: { NSImage(data: data)?.tiffRepresentation }) else { return nil }
+                data = raster
             }
             guard let source = CGImageSourceCreateWithData(data as CFData, nil),
                   let thumbnail = CGImageSourceCreateThumbnailAtIndex(source, 0, [kCGImageSourceCreateThumbnailFromImageAlways: true, kCGImageSourceThumbnailMaxPixelSize: 128] as CFDictionary) else { return nil }

@@ -114,3 +114,18 @@ Action buttons use one persistent native Liquid Glass surface. The additional sh
 Search matches are highlighted in sender names, subjects, previews and the opened message. HTML highlighting modifies visible text only; attributes, scripts, styles and entities remain intact and JavaScript stays disabled. Matches spanning HTML tags or encoded entities are not highlighted.
 
 The Sent-copy queue verifies the exact Message-ID after IMAP APPEND. Accepted receipts missing a confirmed copy are recovered through IMAP without resending over SMTP; verified copies have a durable completion marker. Sending failures are shown in the owning composer. Quick actions use the shared neutral appearance, native icons, a single glass search field and arrow/Return keyboard navigation.
+
+
+### Sender logos, account photos and reading appearance
+
+Sender domain icons now try `default._bimi` TXT records using the macOS DNS service. Mail first extracts the embedded SVG from a published PEM mark certificate (including bounded GZIP decoding), then tries the published SVG logo, then the exact/base-domain favicon. SVG external resources, scripts and entities are rejected. Contact photos take precedence. This is published branding only: full VMC/CMC trust-chain, certificate-transparency and per-message DMARC validation are not implemented, so Mail does not display a verified-sender checkmark. Domain icons can be disabled in Privacy settings.
+
+Google OAuth requests `openid`, `email`, and `profile` alongside Gmail access. Account photos come from Google's UserInfo endpoint and are shown only when the verified profile email matches the configured account. Existing Google accounts must sign in again to grant these scopes. Microsoft/other provider account-photo endpoints are not integrated; authorized local Contacts images and initials remain available.
+
+The sun action in the message header switches that message's reading surface to light appearance without changing the rest of Mail. HTML retains sender-authored brand colors; JavaScript and remote-resource protections remain active. The message-list footer keeps a fixed height, delays short database-loading indicators, and exposes synchronization errors through a details popover.
+
+Optional live logo verification (public PayPal DNS/certificate, no credentials):
+
+```sh
+MAIL_BIMI_INTEGRATION=1 swift test --scratch-path .build/out --filter publicBIMICertificateLoadsThroughNativeDNSAndSVGDecoder
+```

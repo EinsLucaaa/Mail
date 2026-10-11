@@ -5,6 +5,7 @@ import UniformTypeIdentifiers
 struct MessageDetailView: View {
     let message: MailMessage
     @Environment(MailStore.self) private var store
+    @Environment(\.colorScheme) private var colorScheme
     @Environment(\.openWindow) private var openWindow
     @State private var aiAction: AIEmailAction?
     @AppStorage("aiEnabled") private var aiEnabled = true
@@ -13,6 +14,7 @@ struct MessageDetailView: View {
     @State private var bodyError: String?
     @State private var loading = false
     @State private var allowRemote = false
+    @State private var lightBody = false
     @State private var previewURL: URL?
     @State private var attachmentLoading: String?
     @State private var headerHeight: CGFloat = 180
@@ -47,9 +49,11 @@ struct MessageDetailView: View {
                     Spacer()
                     Text(message.date, format: .dateTime.day().month().year().hour().minute()).font(.caption).foregroundStyle(.secondary)
                 }
-                if bodyContent?.html != nil {
-                    HStack { imagePrivacyMenu; Spacer() }.controlSize(.small)
-                }
+                HStack {
+                    if bodyContent?.html != nil { imagePrivacyMenu }
+                    Spacer()
+                    Toggle("Light message background", systemImage: "sun.max", isOn: $lightBody).toggleStyle(.button).buttonStyle(.plain)
+                }.controlSize(.small)
                 if conversationGrouping && conversation.count > 1 {
                     Menu("\(conversation.count) Messages in Conversation") {
                         ForEach(conversation) { related in
@@ -77,9 +81,9 @@ struct MessageDetailView: View {
                             imagePrivacyMenu.controlSize(.small)
                         }.padding(.horizontal, 24).padding(.vertical, 10)
                     }
-                    SafeHTMLView(html: html, allowRemoteImages: remoteImagesAllowed, searchQuery: store.search).frame(minHeight: 0, maxHeight: .infinity).clipped()
+                    SafeHTMLView(html: html, allowRemoteImages: remoteImagesAllowed, searchQuery: store.search, forceLight: lightBody).frame(minHeight: 0, maxHeight: .infinity).clipped()
                 } else {
-                    ScrollView { SearchMarkedText(value: bodyContent.text, query: store.search).font(.system(size: 14)).lineSpacing(6).frame(maxWidth: 760, alignment: .leading).frame(maxWidth: .infinity, alignment: .leading).padding(28).textSelection(.enabled) }.frame(minHeight: 0, maxHeight: .infinity)
+                    ScrollView { SearchMarkedText(value: bodyContent.text, query: store.search).font(.system(size: 14)).lineSpacing(6).frame(maxWidth: 760, alignment: .leading).frame(maxWidth: .infinity, alignment: .leading).padding(28).textSelection(.enabled) }.frame(minHeight: 0, maxHeight: .infinity).background(.background).environment(\.colorScheme, lightBody ? .light : colorScheme)
                 }
                 if !bodyContent.attachments.isEmpty {
                     Divider()

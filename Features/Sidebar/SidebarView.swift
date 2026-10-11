@@ -39,7 +39,7 @@ struct SidebarView: View {
                                 }
                         }
                     } label: {
-                        Label { VStack(alignment: .leading) { Text(account.name.isEmpty ? account.email : account.name); Text(account.email).font(.caption).foregroundStyle(.secondary) } } icon: { Image(systemName: "person.crop.circle") }
+                        Label { VStack(alignment: .leading) { Text(account.name.isEmpty ? account.email : account.name); Text(account.email).font(.caption).foregroundStyle(.secondary) } } icon: { AccountAvatar(account: account, size: 24) }
                     }.tag(MailScope.account(account.id))
                 }
                 Button("Add Account…", systemImage: "plus") { store.showAccountSetup = true }.buttonStyle(.plain)
@@ -49,7 +49,6 @@ struct SidebarView: View {
         .safeAreaInset(edge: .bottom) {
             VStack(alignment: .leading, spacing: 4) {
                 if !store.pending.isEmpty { Label("\(store.pending.count) pending changes", systemImage: "arrow.triangle.2.circlepath").font(.caption) }
-                HStack(spacing: 6) { Image(systemName: store.isSyncing ? "arrow.triangle.2.circlepath" : "checkmark.circle"); Text(store.status.isEmpty ? String(localized: "Mail is stored on this Mac") : store.status).lineLimit(1) }.font(.caption).foregroundStyle(.secondary).help(store.status)
             }.frame(maxWidth: .infinity, alignment: .leading).padding(12)
         }
         }.background(Color(nsColor: .textBackgroundColor))

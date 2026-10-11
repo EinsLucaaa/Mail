@@ -13,7 +13,8 @@ struct ComposerHeader: View {
         VStack(alignment: .leading, spacing: 14) {
             HStack(spacing: 12) {
                 let account = accounts.first { $0.id == draft.accountID }
-                SenderAvatar(sender: account?.email ?? "", size: 32)
+                if let account { AccountAvatar(account: account, size: 32) }
+                else { Image(systemName: "person.crop.circle").frame(width: 32, height: 32) }
                 Menu {
                     ForEach(accounts) { candidate in
                         Toggle("\(candidate.name) <\(candidate.email)>", isOn: Binding(get: { draft.accountID == candidate.id }, set: { selected in if selected { draft.accountID = candidate.id } }))

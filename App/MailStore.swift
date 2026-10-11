@@ -29,6 +29,8 @@ final class MailStore {
     var error: String?
     var startupError: String?
     var status = ""
+    var syncErrors: [String] = []
+    var lastSynchronized: Date?
     var showAccountSetup = false
     var showPalette = false
     var inspector = false
@@ -147,7 +149,9 @@ final class MailStore {
             await sync.startIdle(account: account) { [weak self] in await self?.synchronize() }
         }
         await reload()
-        status = failures.isEmpty ? String(localized: "Up to date") : failures.joined(separator: "\n")
+        syncErrors = failures
+        if failures.isEmpty { lastSynchronized = Date() }
+        status = failures.isEmpty ? String(localized: "Up to date") : String(localized: "Synchronization needs attention")
         if !failures.isEmpty { logger.error("Synchronization has \(failures.count) errors") }
     }
     func saveAccount(_ account: Account, password: String, validate: Bool, progress: @MainActor (String) -> Void = { _ in }) async throws {

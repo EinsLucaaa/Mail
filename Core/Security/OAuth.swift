@@ -137,6 +137,6 @@ public enum OAuthPreferences {
               let token = URL(string: google ? "https://oauth2.googleapis.com/token" : "https://login.microsoftonline.com/common/oauth2/v2.0/token") else { throw OAuthError.invalidConfiguration }
         let clientID = defaults.string(forKey: key + "ClientID") ?? ""
         guard !clientID.isEmpty else { throw OAuthError.invalidConfiguration }
-        return OAuthConfiguration(clientID: clientID, authorizationURL: auth, tokenURL: token, redirectURI: defaults.string(forKey: key + "RedirectURI") ?? (google ? "http://127.0.0.1/" : "mailclient://oauth"), scopes: google ? ["https://mail.google.com/"] : ["offline_access", "https://outlook.office.com/IMAP.AccessAsUser.All", "https://outlook.office.com/SMTP.Send"])
+        return OAuthConfiguration(clientID: clientID, authorizationURL: auth, tokenURL: token, redirectURI: defaults.string(forKey: key + "RedirectURI") ?? (google ? "http://127.0.0.1/" : "mailclient://oauth"), scopes: google ? ["https://mail.google.com/", "openid", "email", "profile"] : ["offline_access", "https://outlook.office.com/IMAP.AccessAsUser.All", "https://outlook.office.com/SMTP.Send"])
     }
 }

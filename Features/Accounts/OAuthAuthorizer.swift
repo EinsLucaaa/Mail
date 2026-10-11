@@ -59,6 +59,8 @@ import MailCore
         let service = OAuthTokenService(); let token = try await service.exchange(code: code, pkce: pkce, configuration: configuration)
         try Task.checkCancellation()
         try await service.save(token, accountID: account.id)
+        await SenderImageStore.shared.invalidateAccountImage(account.id)
+        UserDefaults.standard.set(UserDefaults.standard.integer(forKey: "accountPhotoRevision") + 1, forKey: "accountPhotoRevision")
     }
     private func finish(_ result: Result<URL, any Error>) { let continuation = continuation; self.continuation = nil; timeout?.cancel(); timeout = nil; continuation?.resume(with: result) }
     func cancel() { session?.cancel(); listener?.stop(); finish(.failure(CancellationError())) }

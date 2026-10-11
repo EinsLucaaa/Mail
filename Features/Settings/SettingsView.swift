@@ -152,7 +152,7 @@ struct PrivacySettings: View {
         Form {
             Toggle("Block Remote Images and Tracking Pixels", isOn: $block)
             Toggle("Load Sender Domain Icons", isOn: $domainIcons).onChange(of: domainIcons) { _, enabled in if !enabled { Task { await SenderImageStore.shared.clear() } } }
-            Text("Loads favicon.ico directly from the sender’s email domain, then its base domain, over HTTPS. The domain learns your IP address. Icons are decorative and do not verify sender identity. Contact photos already authorized on this Mac take precedence.").font(.caption).foregroundStyle(.secondary)
+            Text("Looks up published BIMI logos using system DNS, with HTTPS favicons as a fallback. The logo host learns your IP address. Logos do not verify an individual message or a mark certificate. Authorized contact photos take precedence. Google account photos require signing in with profile permission.").font(.caption).foregroundStyle(.secondary)
             Section("Trusted Image Domains") {
                 let rules = RemoteImageTrust(serialized: trustedImageDomains)
                 if rules.domains.isEmpty { Text("No trusted domains").foregroundStyle(.secondary) }

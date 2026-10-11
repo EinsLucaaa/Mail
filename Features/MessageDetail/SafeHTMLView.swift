@@ -6,6 +6,7 @@ struct SafeHTMLView: NSViewRepresentable {
     let html: String
     let allowRemoteImages: Bool
     var searchQuery: String = ""
+    var forceLight = false
     @Environment(\.colorScheme) private var colorScheme
     func sizeThatFits(_ proposal: ProposedViewSize, nsView: WKWebView, context: Context) -> CGSize? {
         guard let width = proposal.width, let height = proposal.height else { return nil }
@@ -24,14 +25,15 @@ struct SafeHTMLView: NSViewRepresentable {
         return webView
     }
     func updateNSView(_ webView: WKWebView, context: Context) {
-        let key = html + searchQuery + String(allowRemoteImages) + String(describing: colorScheme)
+        webView.appearance = NSAppearance(named: forceLight ? .aqua : colorScheme == .dark ? .darkAqua : .aqua)
+        let key = String(forceLight) + html + searchQuery + String(allowRemoteImages) + String(describing: colorScheme)
         guard context.coordinator.key != key else { return }; context.coordinator.key = key
         let remotePolicy = allowRemoteImages ? "https:" : ""
         // A CSP placed before untrusted content cannot be relaxed by a later CSP.
         let csp = "default-src 'none'; img-src data: \(remotePolicy); style-src 'unsafe-inline'; font-src 'none'; media-src 'none'; object-src 'none'; frame-src 'none'; base-uri 'none'; form-action 'none'; connect-src 'none'; script-src 'none'"
         let markedHTML = SearchHighlights.html(html, query: searchQuery)
         let document = """
-        <!doctype html><html><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="\(csp)"><meta name="color-scheme" content="light dark"><meta name="viewport" content="width=device-width,initial-scale=1"><style>body{font:14px -apple-system,system-ui;margin:24px;color:CanvasText;background:Canvas;overflow-wrap:anywhere}img{max-width:100%;height:auto}pre{white-space:pre-wrap}table{max-width:100%}a{color:LinkText}</style></head><body>\(markedHTML)</body></html>
+        <!doctype html><html><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="\(csp)"><meta name="color-scheme" content="\(forceLight ? "light" : "light dark")"><meta name="viewport" content="width=device-width,initial-scale=1"><style>:root{color-scheme:\(forceLight ? "light" : "light dark")}body{font:14px -apple-system,system-ui;margin:24px;color:CanvasText;background:Canvas;overflow-wrap:anywhere}img{max-width:100%;height:auto}pre{white-space:pre-wrap}table{max-width:100%}a{color:LinkText}</style></head><body>\(markedHTML)</body></html>
         """
         let rules = allowRemoteImages ? #"[{"trigger":{"url-filter":"^https?://"},"action":{"type":"block"}},{"trigger":{"url-filter":"^https://","resource-type":["image"]},"action":{"type":"ignore-previous-rules"}}]"# : #"[{"trigger":{"url-filter":"^https?://"},"action":{"type":"block"}}]"#
         let expectedKey = key

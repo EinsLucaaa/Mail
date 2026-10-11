@@ -107,9 +107,6 @@ struct MainView: View {
             }.padding(.horizontal, 12).padding(.vertical, 9).frame(width: 240)
                 .mailGlassSurface()
         }.sharedBackgroundVisibility(.hidden)
-        ToolbarItem(placement: .status) {
-            if store.isSyncing { ProgressView().controlSize(.small).accessibilityLabel("Synchronizing") }
-        }.sharedBackgroundVisibility(.hidden)
     }
 
 }

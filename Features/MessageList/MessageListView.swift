@@ -71,7 +71,7 @@ struct MessageListView: View {
                     if store.hasMore { Button("Load More Messages") { Task { await store.reload(append: true) } }.disabled(store.isLoading) }
                 }.listStyle(.inset).scrollContentBackground(.hidden).onDeleteCommand { store.delete() }
             }
-            if store.isLoading { ProgressView().controlSize(.small).padding(8) }
+            MailboxActivityFooter()
         }
         .background(Color(nsColor: .textBackgroundColor))
         .onChange(of: store.oldestFirst) { Task { await store.reload() } }
@@ -207,5 +207,60 @@ struct MailboxFilterTabs: View {
                 .overlay(alignment: .bottom) { if selected { Rectangle().fill(.primary).frame(height: 1) } }
                 .contentShape(.capsule)
         }.buttonStyle(.plain).accessibilityAddTraits(selected ? .isSelected : [])
+    }
+}
+
+struct MailboxActivityFooter: View {
+    @Environment(MailStore.self) private var store
+    @State private var showLoading = false
+    @State private var showErrors = false
+    var body: some View {
+        HStack(spacing: 8) {
+            if store.isSyncing || showLoading {
+                ProgressView().controlSize(.mini).frame(width: 14, height: 14)
+            } else {
+                Image(systemName: store.syncErrors.isEmpty ? "checkmark.circle" : "exclamationmark.circle")
+                    .frame(width: 14, height: 14)
+            }
+            Text(store.isSyncing ? store.status : showLoading ? String(localized: "Loading messages…") : store.status.isEmpty ? String(localized: "Mail is stored on this Mac") : store.status)
+                .lineLimit(1).truncationMode(.middle)
+            Spacer(minLength: 4)
+            if !store.syncErrors.isEmpty {
+                Button("Synchronization Details", systemImage: "info.circle") { showErrors.toggle() }
+                    .labelStyle(.iconOnly).buttonStyle(.plain)
+                    .popover(isPresented: $showErrors) {
+                        ScrollView { VStack(alignment: .leading, spacing: 12) {
+                            Text("Synchronization Details").font(.headline)
+                            ForEach(Array(store.syncErrors.enumerated()), id: \.offset) { _, error in Text(error).textSelection(.enabled) }
+                        }.padding(16) }.frame(width: 340, height: 240)
+                    }
+            }
+            Button("Get New Mail", systemImage: "arrow.clockwise") { Task { await store.synchronize() } }
+                .labelStyle(.iconOnly).buttonStyle(.plain).disabled(store.isSyncing)
+        }.font(.caption).foregroundStyle(.secondary)
+            .padding(.horizontal, 16).frame(height: 34)
+            .background(Color(nsColor: .textBackgroundColor))
+            .task(id: store.isLoading) {
+                showLoading = false
+                guard store.isLoading else { return }
+                do { try await Task.sleep(for: .milliseconds(250)); try Task.checkCancellation(); showLoading = true } catch { }
+            }
+    }
+}
+
+struct AccountAvatar: View {
+    let account: Account
+    @AppStorage("accountPhotoRevision") private var photoRevision = 0
+    var size: CGFloat = 28
+    @State private var image: NSImage?
+    var body: some View {
+        Group {
+            if let image { Image(nsImage: image).resizable().scaledToFill().frame(width: size, height: size).clipShape(.circle) }
+            else { SenderAvatar(sender: "\(account.name) <\(account.email)>", size: size) }
+        }.accessibilityLabel("Account profile picture")
+            .task(id: "\(account.id):\(account.email):\(photoRevision)") {
+                image = nil
+                if let data = await SenderImageStore.shared.accountImage(account), !Task.isCancelled { image = NSImage(data: data) }
+            }
     }
 }
