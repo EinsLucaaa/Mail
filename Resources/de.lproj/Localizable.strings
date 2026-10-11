@@ -370,3 +370,37 @@
 "Show Sidebar" = "Seitenleiste einblenden";
 
 "Select an action" = "Aktion auswählen";
+
+/* iPhone and iPad */
+"On this device" = "Auf diesem Gerät";
+"Stored on this device" = "Auf diesem Gerät gespeichert";
+"Light message" = "Nachricht hell anzeigen";
+"Images allowed" = "Bilder erlaubt";
+"Images blocked" = "Bilder blockiert";
+"Load images once" = "Bilder einmal laden";
+"Remove domain trust" = "Domain-Vertrauen entfernen";
+"Select a message" = "Nachricht auswählen";
+"Add an account" = "Account hinzufügen";
+"Connect your email account to get started." = "Verbinde deinen E-Mail-Account, um loszulegen.";
+"Your messages are stored on this device." = "Deine Nachrichten werden auf diesem Gerät gespeichert.";
+"Writing…" = "Wird formuliert …";
+"Refresh interval" = "Abrufintervall";
+"Every minute" = "Jede Minute";
+"Every 2 minutes" = "Alle 2 Minuten";
+"Every 5 minutes" = "Alle 5 Minuten";
+"Enable Contact Suggestions" = "Kontaktvorschläge aktivieren";
+"Show Message Subjects" = "Betreff anzeigen";
+"Sender Domain Logos" = "Logos der Absender-Domains";
+"Google iOS Client ID" = "Google-iOS-Client-ID";
+"Microsoft Native Client ID" = "Microsoft-Native-Client-ID";
+"Microsoft Redirect URI" = "Microsoft-Redirect-URI";
+"Pending Changes" = "Ausstehende Änderungen";
+"Synchronization Details" = "Synchronisierungsdetails";
+"Signature Photo" = "Signaturbild";
+"Remove Photo" = "Bild entfernen";
+"Default for this account" = "Standard für diesen Account";
+"Signed In — Sign In Again" = "Angemeldet — erneut anmelden";
+"Sign In with Provider" = "Beim Anbieter anmelden";
+"Verify connection before saving" = "Verbindung vor dem Speichern prüfen";
+"Password (leave blank to keep)" = "Passwort (leer lassen zum Beibehalten)";
+"Snooze until tomorrow" = "Bis morgen zurückstellen";

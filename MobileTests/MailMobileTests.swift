@@ -1,0 +1,72 @@
+import XCTest
+import UIKit
+import MailCore
+@testable import MailMobile
+
+@MainActor final class MailMobileTests: XCTestCase {
+    func testRichTextExportPreservesFormattingAndEscapesContent() {
+        let font = UIFont.boldSystemFont(ofSize: 16)
+        let content = NSAttributedString(string: "Hello <world> & Grüße", attributes: [.font: font, .underlineStyle: 1])
+        let result = EmailHTML.export(content)
+        XCTAssertTrue(result.html.contains("<strong>"))
+        XCTAssertTrue(result.html.contains("<u>"))
+        XCTAssertTrue(result.html.contains("&lt;world&gt; &amp;"))
+        XCTAssertEqual(result.text, content.string)
+    }
+    func testEditorReplacementKeepsFormattingAndUpdatesDraft() {
+        let editor = MobileEditorController(); let view = UITextView(); editor.view = view
+        view.attributedText = NSAttributedString(string: "Hello world", attributes: [.font: UIFont.boldSystemFont(ofSize: 16)])
+        editor.replace("Mail", range: NSRange(location: 6, length: 5))
+        XCTAssertEqual(view.text, "Hello Mail")
+        XCTAssertTrue((view.attributedText.attribute(.font, at: 6, effectiveRange: nil) as? UIFont)?.fontDescriptor.symbolicTraits.contains(.traitBold) == true)
+    }
+    func testRealKeychainWriteReadUpdateAndDelete() throws {
+        let key = "mobile-test-" + UUID().uuidString; let keychain = KeychainStore()
+        defer { try? keychain.remove(key) }
+        try keychain.write("test-value", key: key)
+        XCTAssertEqual(try keychain.read(key), "test-value")
+        try keychain.write("updated", key: key)
+        XCTAssertEqual(try keychain.read(key), "updated")
+        try keychain.remove(key)
+        XCTAssertThrowsError(try keychain.read(key))
+    }
+    func testInlineImageCreatesMIMEAttachment() throws {
+        let renderer = UIGraphicsImageRenderer(size: CGSize(width: 8, height: 8))
+        let image = renderer.image { context in UIColor.systemBlue.setFill(); context.fill(CGRect(x: 0, y: 0, width: 8, height: 8)) }
+        let attachment = NSTextAttachment(); attachment.image = image
+        let result = EmailHTML.export(NSAttributedString(attachment: attachment))
+        XCTAssertEqual(result.images.count, 1)
+        XCTAssertTrue(result.html.contains("cid:inline-0"))
+        XCTAssertNotNil(result.images.first?.data)
+    }
+    func testBIMISVGProducesVisibleArtwork() async throws {
+        let svg = Data(##"<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 128 128"><rect width="128" height="128" fill="#ff0000"/></svg>"##.utf8)
+        let png = await MobileSVGRenderer.png(svg)
+        let data = try XCTUnwrap(png)
+        let image = try XCTUnwrap(UIImage(data: data)?.cgImage)
+        XCTAssertGreaterThan(image.width, 0)
+        let pixels = try XCTUnwrap(image.dataProvider?.data) as Data
+        XCTAssertTrue(pixels.contains { $0 > 200 }, "The SVG snapshot should contain visible artwork")
+    }
+    func testAcceptedDraftCannotBeOverwrittenByComposerDismissal() async {
+        let store = MailStore(); var accepted = Draft(accountID: "test"); accepted.status = "accepted"
+        store.composeDrafts[accepted.id] = accepted
+        var stale = accepted; stale.status = "draft"
+        await store.saveDraft(stale)
+        XCTAssertEqual(store.composeDrafts[accepted.id]?.status, "accepted")
+    }
+    func testOfflineDatabaseAndQueuedOperationOnIOS() async throws {
+        let path = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString + ".sqlite").path
+        let repo = try MailRepository(path: path)
+        let account = Account(id: "test", name: "Test", email: "test@example.com", username: "test@example.com", imapHost: "imap.example.com", smtpHost: "smtp.example.com")
+        let folder = Folder(accountID: account.id, name: "INBOX", role: .inbox, uidValidity: 1)
+        let message = MailMessage(accountID: account.id, folderID: folder.id, uid: 1, uidValidity: 1, sender: "sender@example.com", recipients: account.email, subject: "Offline")
+        try await repo.saveAccount(account); try await repo.saveFolders([folder]); try await repo.upsert([message])
+        try await repo.saveBody(MessageBody(text: "Cached invoice"), id: message.id)
+        try await repo.enqueue(ids: [message.id], action: .read(true))
+        let body = try await repo.body(message.id); let pending = try await repo.pending()
+        XCTAssertEqual(body?.text, "Cached invoice"); XCTAssertEqual(pending.count, 1)
+        let matches = try await repo.messages(scope: .allInboxes, search: "invoice")
+        XCTAssertEqual(matches.count, 1)
+    }
+}

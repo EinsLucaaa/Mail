@@ -1,7 +1,11 @@
 import SwiftUI
 import Observation
 import MailCore
+import UserNotifications
 import OSLog
+#if os(iOS)
+import UIKit
+#endif
 
 @MainActor @Observable
 final class MailStore {
@@ -72,6 +76,7 @@ final class MailStore {
             }.value
             repository = repo; sync = SyncEngine(repository: repo); ai.service = AIService(repository: repo)
             try await refreshMetadata(); await reload()
+            #if os(macOS)
             periodicTask = Task { [weak self] in
                 if !UserDefaults.standard.bool(forKey: "syncOnLaunch") { try? await Task.sleep(for: .seconds(max(30, UserDefaults.standard.integer(forKey: "syncInterval")))) }
                 while !Task.isCancelled {
@@ -81,8 +86,26 @@ final class MailStore {
                     try? await Task.sleep(for: .seconds(seconds))
                 }
             }
+            #endif
         } catch { startupError = error.localizedDescription; isLoading = false }
     }
+    #if os(iOS)
+    func activate() async {
+        await start()
+        guard periodicTask == nil else { return }
+        periodicTask = Task { [weak self] in
+            while !Task.isCancelled {
+                guard let self else { return }
+                await self.synchronize()
+                do { try await Task.sleep(for: .seconds(max(30, UserDefaults.standard.integer(forKey: "syncInterval")))) } catch { return }
+            }
+        }
+    }
+    func suspend() async {
+        periodicTask?.cancel(); periodicTask = nil
+        for account in accounts { await sync?.stopIdle(accountID: account.id) }
+    }
+    #endif
     func refreshMetadata() async throws {
         guard let repository else { return }
         accounts = try await repository.accounts(); folders = try await repository.folders(); counts = try await repository.unreadCounts()
@@ -102,7 +125,11 @@ final class MailStore {
         signatures = try await repository.signatures()
         let inboxIDs = Set(folders.filter { $0.role == .inbox }.map(\.id))
         let count = counts.filter { inboxIDs.contains($0.key) }.values.reduce(0, +)
+        #if os(macOS)
         NSApplication.shared.dockTile.badgeLabel = UserDefaults.standard.object(forKey: "dockBadge") as? Bool == false || count == 0 ? nil : String(count)
+        #else
+        if UserDefaults.standard.bool(forKey: "dockBadge") { try? await UNUserNotificationCenter.current().setBadgeCount(count) }
+        #endif
     }
     func reload(append: Bool = false) async {
         guard let repository else { return }
@@ -243,6 +270,7 @@ final class MailStore {
                 }
             }
         }
+        #if os(macOS)
         let signatureID = UserDefaults.standard.string(forKey: "defaultSignature.\(accountID)") ?? ""
         if let signature = signatures.first(where: { $0.id == signatureID && $0.accountID == accountID }) {
             let content = NSMutableAttributedString(string: "\n\n"); content.append(SignatureRenderer.render(signature))
@@ -256,6 +284,21 @@ final class MailStore {
             let output = EmailHTML.export(content); draft.text = output.text; draft.html = output.html; draft.attachments = output.images
             draft.rtf = content.rtf(from: NSRange(location: 0, length: content.length), documentAttributes: [:])
         }
+        #else
+        let signatureID = UserDefaults.standard.string(forKey: "defaultSignature.\(accountID)") ?? ""
+        if let signature = signatures.first(where: { $0.id == signatureID && $0.accountID == accountID }) {
+            let content = NSMutableAttributedString(string: "\n\n"); content.append(SignatureRenderer.render(signature))
+            let output = EmailHTML.export(content); draft.text = output.text; draft.html = output.html; draft.attachments = output.images
+            draft.rtf = try? content.data(from: NSRange(location: 0, length: content.length), documentAttributes: [.documentType: NSAttributedString.DocumentType.rtf])
+        }
+        if !bodyPrefix.isEmpty {
+            let content = NSMutableAttributedString(string: bodyPrefix, attributes: [.font: UIFont.systemFont(ofSize: 14), .foregroundColor: UIColor.label])
+            if let rtf = draft.rtf, let signature = try? NSAttributedString(data: rtf, options: [.documentType: NSAttributedString.DocumentType.rtf], documentAttributes: nil) { content.append(signature) }
+            else { content.append(NSAttributedString(string: draft.text)) }
+            let output = EmailHTML.export(content); draft.text = output.text; draft.html = output.html; draft.attachments = output.images
+            draft.rtf = try? content.data(from: NSRange(location: 0, length: content.length), documentAttributes: [.documentType: NSAttributedString.DocumentType.rtf])
+        }
+        #endif
         let id = draft.id; composeDrafts[id] = draft
         let initial = draft
         Task { try? await repository?.saveDraft(initial); try? await refreshMetadata() }
@@ -264,6 +307,7 @@ final class MailStore {
     func openDraft(_ draft: Draft) { composeDrafts[draft.id] = draft }
     func saveDraft(_ draft: Draft) async {
         guard !sending.contains(draft.id) && !delayedSends.contains(draft.id) else { return }
+        if let live = composeDrafts[draft.id], ["accepted", "sending", "uncertain"].contains(live.status), live.status != draft.status { return }
         composeDrafts[draft.id] = draft
         do { try await repository?.saveDraft(draft); drafts = try await repository?.drafts() ?? [] } catch { self.error = error.localizedDescription }
     }

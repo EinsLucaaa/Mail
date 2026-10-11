@@ -1,6 +1,6 @@
 # Mail
 
-Native, local-first macOS mail client built with Swift 6, SwiftUI, AppKit, GRDB and Apple's Foundation Models. Three resizable columns, native windows and controls, system colors, light/dark appearance, a native Liquid Glass reading action bar, and an on-device assistant. Production views read real accounts and cached mail; synthetic data exists only in tests.
+Native, local-first macOS, iOS and iPadOS mail client built with Swift 6, SwiftUI, AppKit, GRDB and Apple's Foundation Models. Three resizable columns, native windows and controls, system colors, light/dark appearance, a native Liquid Glass reading action bar, and an on-device assistant. Production views read real accounts and cached mail; synthetic data exists only in tests.
 
 ## Build and run
 
@@ -15,6 +15,10 @@ open dist/Mail.app
 The script runs `xcodebuild` in Release, disables development-team signing, creates `dist/Mail.app`, then applies an ad-hoc signature. No Apple Developer account, Apple ID, paid program, distribution certificate, App Store Connect, CloudKit or hosted backend is required to compile and launch. Set `ADHOC_SIGN=0` for unsigned output. First dependency resolution needs internet access; resolved Swift package versions are pinned.
 
 Open `Mail.xcodeproj` to develop in Xcode. The checked-in project can be regenerated with `python3 scripts/generate-project.py`. AI needs the system's Apple Intelligence model to be available; the rest of Mail works without it. Model provisioning is managed by macOS, not this application.
+
+## iPhone and iPad
+
+The same Xcode project includes the native **MailMobile** scheme. Build the simulator app with `./scripts/build-ios.sh`; build a device-architecture check with `./scripts/build-ios.sh unsigned-device`. See [iOS setup](Docs/iOS.md) for free Personal Team installation, seven-day signing limitations, mobile features and the separate Google iOS OAuth registration. The Mac build remains `./scripts/build.sh`.
 
 ## Connect email
 

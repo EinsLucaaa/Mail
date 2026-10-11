@@ -1,3 +1,4 @@
+#if os(macOS)
 import Foundation
 import Darwin
 
@@ -129,3 +130,5 @@ public final class OAuthLoopbackServer: @unchecked Sendable {
         NSError(domain: NSPOSIXErrorDomain, code: Int(errno), userInfo: [NSLocalizedDescriptionKey: "OAuth callback \(operation) failed (errno \(errno))."])
     }
 }
+
+#endif

@@ -17,10 +17,10 @@ public enum AIAvailability: Equatable, Sendable {
     }
     public var description: String {
         switch self {
-        case .available: String(localized: "Apple Intelligence is available on this Mac.")
-        case .disabled: String(localized: "Enable Apple Intelligence in System Settings to use on-device AI.")
-        case .unsupported: String(localized: "This Mac does not support the Apple Intelligence language model.")
-        case .preparing: String(localized: "The system model is not ready. Check Apple Intelligence in System Settings and try again later.")
+        case .available: String(localized: "Apple Intelligence is available on this device.")
+        case .disabled: String(localized: "Enable Apple Intelligence in Settings to use on-device AI.")
+        case .unsupported: String(localized: "This device does not support the Apple Intelligence language model.")
+        case .preparing: String(localized: "The system model is not ready. Check Apple Intelligence in Settings and try again later.")
         case .unknown: String(localized: "Apple Intelligence is temporarily unavailable.")
         }
     }
@@ -49,8 +49,8 @@ public enum AIError: LocalizedError, Sendable {
         if let error = error as? AIError { return error }
         if let failure = error as? LanguageModelSession.ToolCallError { return (failure.underlyingError as? AIError) ?? AIError.failed }
         #if compiler(>=6.4)
-        if #available(macOS 27, *), error is SystemLanguageModel.Error { return AIError.unavailable(.preparing) }
-        if #available(macOS 27, *), let failure = error as? LanguageModelError {
+        if #available(macOS 27, iOS 27, *), error is SystemLanguageModel.Error { return AIError.unavailable(.preparing) }
+        if #available(macOS 27, iOS 27, *), let failure = error as? LanguageModelError {
             switch failure {
             case .contextSizeExceeded: return AIError.contextTooLarge
             case .rateLimited, .timeout: return AIError.temporarilyUnavailable

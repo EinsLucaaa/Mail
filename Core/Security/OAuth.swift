@@ -54,6 +54,12 @@ public enum OAuthError: LocalizedError, Sendable {
 /// distinction without exposing authorization codes or tokens.
 public enum OAuthProviderFailure {
     public static func message(for code: String, description: String? = nil) -> String {
+        #if os(iOS)
+        if description?.localizedCaseInsensitiveContains("client_secret") == true {
+            return "Google requires a secret for this client. Use an iOS OAuth client registered for this app’s bundle ID, not the Mac Desktop client, and rebuild with its callback scheme."
+        }
+        return "Google rejected authorization (\(code)). Check the iOS OAuth client, bundle ID, registered reversed client ID callback scheme and consent-screen access, then restart sign-in."
+        #else
         switch code {
         case "invalid_grant":
             return "Google rejected the authorization code. It may have expired or already been used; start sign-in again and keep the same Desktop client and callback."
@@ -74,6 +80,7 @@ public enum OAuthProviderFailure {
         default:
             return "Google rejected the token request (\(code)). Check the Desktop OAuth client and restart sign-in."
         }
+        #endif
     }
 }
 
@@ -102,6 +109,7 @@ public actor OAuthTokenService {
         var fields = fields; fields["client_id"] = configuration.clientID
         // Some desktop registrations require a provider-issued secret. Keep it in Keychain.
         let provider = configuration.tokenURL.host == "oauth2.googleapis.com" ? "google" : "microsoft"
+        #if !os(iOS)
         do {
             let secret = try credentials.read("oauth.clientSecret." + provider).trimmingCharacters(in: .whitespacesAndNewlines)
             if !secret.isEmpty { fields["client_secret"] = secret }
@@ -109,6 +117,7 @@ public actor OAuthTokenService {
             // A secret is optional for public clients. Other Keychain failures
             // must remain visible instead of silently omitting a stored secret.
         }
+        #endif
         var parts = URLComponents(); parts.queryItems = fields.keys.sorted().compactMap { key in fields[key].map { URLQueryItem(name: key, value: $0) } }
         var request = URLRequest(url: configuration.tokenURL, timeoutInterval: 30); request.httpMethod = "POST"; request.setValue("application/x-www-form-urlencoded; charset=utf-8", forHTTPHeaderField: "Content-Type")
         request.httpBody = Data((parts.percentEncodedQuery ?? "").replacingOccurrences(of: "+", with: "%2B").utf8)
@@ -135,8 +144,15 @@ public enum OAuthPreferences {
         let defaults = UserDefaults.standard
         guard let auth = URL(string: google ? "https://accounts.google.com/o/oauth2/v2/auth" : "https://login.microsoftonline.com/common/oauth2/v2.0/authorize"),
               let token = URL(string: google ? "https://oauth2.googleapis.com/token" : "https://login.microsoftonline.com/common/oauth2/v2.0/token") else { throw OAuthError.invalidConfiguration }
+        #if os(iOS)
+        let clientID = defaults.string(forKey: key + "IOSClientID")?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        let defaultRedirect = google ? "com.googleusercontent.apps." + clientID.replacingOccurrences(of: ".apps.googleusercontent.com", with: "") + ":/oauthredirect" : "mailclient-ios://oauth"
+        let redirectURI = defaults.string(forKey: key + "IOSRedirectURI") ?? defaultRedirect
+        #else
         let clientID = defaults.string(forKey: key + "ClientID") ?? ""
+        let redirectURI = defaults.string(forKey: key + "RedirectURI") ?? (google ? "http://127.0.0.1/" : "mailclient://oauth")
+        #endif
         guard !clientID.isEmpty else { throw OAuthError.invalidConfiguration }
-        return OAuthConfiguration(clientID: clientID, authorizationURL: auth, tokenURL: token, redirectURI: defaults.string(forKey: key + "RedirectURI") ?? (google ? "http://127.0.0.1/" : "mailclient://oauth"), scopes: google ? ["https://mail.google.com/", "openid", "email", "profile"] : ["offline_access", "https://outlook.office.com/IMAP.AccessAsUser.All", "https://outlook.office.com/SMTP.Send"])
+        return OAuthConfiguration(clientID: clientID, authorizationURL: auth, tokenURL: token, redirectURI: redirectURI, scopes: google ? ["https://mail.google.com/", "openid", "email", "profile"] : ["offline_access", "https://outlook.office.com/IMAP.AccessAsUser.All", "https://outlook.office.com/SMTP.Send"])
     }
 }

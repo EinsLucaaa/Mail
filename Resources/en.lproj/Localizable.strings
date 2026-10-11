@@ -370,3 +370,37 @@
 "Show Sidebar" = "Show Sidebar";
 
 "Select an action" = "Select an action";
+
+/* iPhone and iPad */
+"On this device" = "On this device";
+"Stored on this device" = "Stored on this device";
+"Light message" = "Light message";
+"Images allowed" = "Images allowed";
+"Images blocked" = "Images blocked";
+"Load images once" = "Load images once";
+"Remove domain trust" = "Remove domain trust";
+"Select a message" = "Select a message";
+"Add an account" = "Add an account";
+"Connect your email account to get started." = "Connect your email account to get started.";
+"Your messages are stored on this device." = "Your messages are stored on this device.";
+"Writing…" = "Writing…";
+"Refresh interval" = "Refresh interval";
+"Every minute" = "Every minute";
+"Every 2 minutes" = "Every 2 minutes";
+"Every 5 minutes" = "Every 5 minutes";
+"Enable Contact Suggestions" = "Enable Contact Suggestions";
+"Show Message Subjects" = "Show Message Subjects";
+"Sender Domain Logos" = "Sender Domain Logos";
+"Google iOS Client ID" = "Google iOS Client ID";
+"Microsoft Native Client ID" = "Microsoft Native Client ID";
+"Microsoft Redirect URI" = "Microsoft Redirect URI";
+"Pending Changes" = "Pending Changes";
+"Synchronization Details" = "Synchronization Details";
+"Signature Photo" = "Signature Photo";
+"Remove Photo" = "Remove Photo";
+"Default for this account" = "Default for this account";
+"Signed In — Sign In Again" = "Signed In — Sign In Again";
+"Sign In with Provider" = "Sign In with Provider";
+"Verify connection before saving" = "Verify connection before saving";
+"Password (leave blank to keep)" = "Password (leave blank to keep)";
+"Snooze until tomorrow" = "Snooze until tomorrow";
