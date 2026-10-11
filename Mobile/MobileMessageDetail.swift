@@ -11,7 +11,8 @@ struct MobileMessageDetail: View {
     @State private var content: MessageBody?
     @State private var failure: String?
     @State private var remote = false
-    @State private var light = false
+    @AppStorage("mobileLightMessageBody") private var light = true
+    @State private var detailsExpanded = false
     @State private var attachment: URL?
     @State private var summary: EmailSummary?
     @State private var analysis: EmailAnalysis?
@@ -27,7 +28,28 @@ struct MobileMessageDetail: View {
             VStack(spacing: 0) {
                 VStack(alignment: .leading, spacing: 16) {
                     SearchMarkedText(value: message.subject, query: store.search).font(.title2.bold()).textSelection(.enabled)
-                    HStack { MobileAvatar(sender: message.sender); VStack(alignment: .leading) { Text(message.sender).font(.subheadline.weight(.medium)); Text(message.recipients).font(.caption).foregroundStyle(.secondary) }; Spacer() }
+                    DisclosureGroup(isExpanded: $detailsExpanded) {
+                        VStack(alignment: .leading, spacing: 12) {
+                            addressDetail("From", value: message.sender)
+                            addressDetail("To", value: message.recipients)
+                            if !message.cc.isEmpty { addressDetail("CC", value: message.cc) }
+                            if !message.replyTo.isEmpty { addressDetail("Reply-To", value: message.replyTo) }
+                            if let account = store.accounts.first(where: { $0.id == message.accountID }) {
+                                addressDetail("Account", value: account.email)
+                            }
+                        }.padding(.top, 12)
+                    } label: {
+                        HStack(spacing: 12) {
+                            MobileAvatar(sender: message.sender)
+                            VStack(alignment: .leading, spacing: 4) {
+                                Text(mobileSenderName(message.sender)).font(.subheadline.weight(.semibold)).lineLimit(1)
+                                HStack(spacing: 4) {
+                                    Text("To")
+                                    Text(message.recipients).lineLimit(1)
+                                }.font(.caption).foregroundStyle(.secondary)
+                            }
+                        }.frame(maxWidth: .infinity, alignment: .leading)
+                    }.tint(.primary)
                     Text(message.date, format: .dateTime).font(.caption).foregroundStyle(.secondary)
                     HStack {
                         if content?.html != nil {
@@ -79,6 +101,14 @@ struct MobileMessageDetail: View {
             }
             .task(id: message.id) { await load() }
             .onDisappear { aiTask?.cancel() }
+    }
+    private func addressDetail(_ label: LocalizedStringKey, value: String) -> some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Text(label).font(.caption).foregroundStyle(.secondary)
+            Text(value).font(.subheadline).textSelection(.enabled)
+                .fixedSize(horizontal: false, vertical: true)
+                .frame(maxWidth: .infinity, alignment: .leading)
+        }
     }
     private func compose(_ mode: String) { composer = store.createDraft(message: message, mode: mode) }
     private func load() async {

@@ -15,3 +15,5 @@ To export a refreshed branding preview after editing the composition:
 ```
 
 Copy the exported preview to both MailBrand image sets. Keep the layered `.icon` document as the primary app-icon source.
+
+On mobile, the sender header expands to reveal complete From, To, CC, Reply-To and account addresses. Message bodies default to a light reading canvas for legibility of HTML with black text and no explicit background. The sun control stores the reading-mode preference separately from the app appearance. HTML retains sender-authored styling. Headers and bodies share a single vertical scroll surface.
