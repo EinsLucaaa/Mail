@@ -141,7 +141,7 @@ struct MobileMessageList: View {
                     ForEach(store.drafts.filter { $0.status != "accepted" }) { draft in
                         Button { store.openDraft(draft); composer = draft.id } label: {
                             VStack(alignment: .leading, spacing: 5) { Text(draft.subject.isEmpty ? String(localized: "No Subject") : draft.subject).font(.headline); Text(draft.to).font(.subheadline).foregroundStyle(.secondary); Text(draft.text).font(.caption).lineLimit(2).foregroundStyle(.secondary) }.foregroundStyle(.primary)
-                        }.swipeActions { Button("Delete", role: .destructive) { Task { try? await store.repository?.deleteDraft(draft.id); await store.reload() } } }
+                        }.listRowBackground(Color(uiColor: .secondarySystemBackground)).swipeActions { Button("Delete", role: .destructive) { Task { try? await store.repository?.deleteDraft(draft.id); await store.reload() } } }
                     }
                 }
             }
@@ -151,6 +151,7 @@ struct MobileMessageList: View {
                     Section(LocalizedStringKey(group)) {
                         ForEach(messages) { message in
                             NavigationLink(value: message.id) { MobileMessageRow(message: message) }
+                                .listRowBackground(Color(uiColor: .secondarySystemBackground))
                                 .swipeActions(edge: .trailing) {
                                     Button("Delete", role: .destructive) { store.delete(ids: [message.id]) }
                                     Button("Archive") { store.move(role: .archive, ids: [message.id]) }.tint(.secondary)

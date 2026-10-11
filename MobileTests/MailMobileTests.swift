@@ -1,9 +1,38 @@
 import XCTest
 import UIKit
+import SwiftUI
+import WebKit
 import MailCore
 @testable import MailMobile
 
 @MainActor final class MailMobileTests: XCTestCase {
+    func testHTMLMailExpandsInsideParentScrollWithoutEnablingJavaScript() async throws {
+        let scene = try XCTUnwrap(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first)
+        let window = UIWindow(windowScene: scene)
+        window.frame = CGRect(x: 0, y: 0, width: 390, height: 844)
+        let host = UIHostingController(rootView: HTMLSizingFixture())
+        window.rootViewController = host
+        window.isHidden = false
+        defer { window.isHidden = true; window.rootViewController = nil }
+        host.view.layoutIfNeeded()
+        func findWebView(_ view: UIView) -> WKWebView? {
+            if let web = view as? WKWebView { return web }
+            for child in view.subviews { if let web = findWebView(child) { return web } }
+            return nil
+        }
+        var rendered: WKWebView?
+        for _ in 0..<100 {
+            host.view.layoutIfNeeded()
+            if let web = findWebView(host.view), web.bounds.height >= 900 {
+                rendered = web; break
+            }
+            try await Task.sleep(for: .milliseconds(50))
+        }
+        let web = try XCTUnwrap(rendered, "HTML should expand rather than create an inner scroll viewport")
+        XCTAssertFalse(web.scrollView.isScrollEnabled)
+        XCTAssertFalse(web.configuration.defaultWebpagePreferences.allowsContentJavaScript)
+        XCTAssertGreaterThanOrEqual(web.bounds.height, 900)
+    }
     func testBundledGoogleOAuthCallbackAndPKCE() throws {
         let bundle = Bundle.main
         XCTAssertEqual(bundle.bundleIdentifier, "dev.lucaaa.mail")
@@ -86,5 +115,18 @@ import MailCore
         XCTAssertEqual(body?.text, "Cached invoice"); XCTAssertEqual(pending.count, 1)
         let matches = try await repo.messages(scope: .allInboxes, search: "invoice")
         XCTAssertEqual(matches.count, 1)
+    }
+}
+
+private struct HTMLSizingFixture: View {
+    @State private var height: CGFloat = 100
+    var body: some View {
+        ScrollView {
+            VStack {
+                Text("Message header")
+                MobileHTMLView(html: "<div style='height:900px'>Long email body</div>", allowRemoteImages: false, contentHeight: $height)
+                    .frame(height: height)
+            }
+        }
     }
 }

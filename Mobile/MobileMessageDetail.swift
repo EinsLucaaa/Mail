@@ -7,6 +7,7 @@ struct MobileMessageDetail: View {
     @Binding var composer: String?
     @Environment(MailStore.self) private var store
     @Environment(\.colorScheme) private var colorScheme
+    @State private var htmlHeight: CGFloat = 300
     @State private var content: MessageBody?
     @State private var failure: String?
     @State private var remote = false
@@ -22,8 +23,8 @@ struct MobileMessageDetail: View {
     @AppStorage("blockRemoteImages") private var blockRemote = true
     private var allowsImages: Bool { remote || !blockRemote || RemoteImageTrust(serialized: trusted).allows(sender: message.sender) }
     var body: some View {
-        VStack(spacing: 0) {
-            ScrollView {
+        ScrollView {
+            VStack(spacing: 0) {
                 VStack(alignment: .leading, spacing: 16) {
                     SearchMarkedText(value: message.subject, query: store.search).font(.title2.bold()).textSelection(.enabled)
                     HStack { MobileAvatar(sender: message.sender); VStack(alignment: .leading) { Text(message.sender).font(.subheadline.weight(.medium)); Text(message.recipients).font(.caption).foregroundStyle(.secondary) }; Spacer() }
@@ -55,16 +56,18 @@ struct MobileMessageDetail: View {
                     if working { HStack { ProgressView(); Button("Cancel") { aiTask?.cancel() } } }
                     if let failure { Text(failure).font(.caption).foregroundStyle(.red).textSelection(.enabled) }
                 }.padding()
-            }.frame(maxHeight: summary != nil || replies != nil ? 320 : 200)
-            if let content {
-                if let html = content.html, !html.isEmpty { MobileHTMLView(html: html, allowRemoteImages: allowsImages, searchQuery: store.search, forceLight: light) }
-                else { ScrollView { SearchMarkedText(value: content.text, query: store.search).textSelection(.enabled).frame(maxWidth: .infinity, alignment: .leading).padding() }.background(.background).environment(\.colorScheme, light ? .light : colorScheme) }
-                if !content.attachments.isEmpty {
-                    ScrollView(.horizontal) { HStack { ForEach(content.attachments) { item in Button(item.filename, systemImage: "paperclip") { Task { do { attachment = try await store.attachmentURL(item, message: message) } catch { failure = error.localizedDescription } } } } }.padding() }
-                }
-            } else if failure == nil { ProgressView("Loading Message…").frame(maxWidth: .infinity, maxHeight: .infinity) }
-            else { Button("Try Again") { Task { await load() } } }
-        }.background(Color(uiColor: .secondarySystemBackground)).navigationBarTitleDisplayMode(.inline).id(message.id).quickLookPreview($attachment)
+                if let content {
+                    if let html = content.html, !html.isEmpty { MobileHTMLView(html: html, allowRemoteImages: allowsImages, contentHeight: $htmlHeight, searchQuery: store.search, forceLight: light).frame(height: htmlHeight) }
+                    else { SearchMarkedText(value: content.text, query: store.search).textSelection(.enabled).frame(maxWidth: .infinity, alignment: .leading).padding().background(Color(uiColor: .secondarySystemBackground)).environment(\.colorScheme, light ? .light : colorScheme) }
+                    if !content.attachments.isEmpty {
+                        ScrollView(.horizontal) { HStack { ForEach(content.attachments) { item in Button(item.filename, systemImage: "paperclip") { Task { do { attachment = try await store.attachmentURL(item, message: message) } catch { failure = error.localizedDescription } } } } }.padding() }
+                    }
+                } else if failure == nil { ProgressView("Loading Message…").frame(maxWidth: .infinity, maxHeight: .infinity) }
+                else { Button("Try Again") { Task { await load() } } }
+            }
+        }.background(Color(uiColor: .secondarySystemBackground).ignoresSafeArea()).navigationBarTitleDisplayMode(.inline).id(message.id).quickLookPreview($attachment)
+            .toolbarBackground(Color(uiColor: .secondarySystemBackground), for: .bottomBar)
+            .toolbarBackground(.visible, for: .bottomBar)
             .toolbar {
                 ToolbarItemGroup(placement: .bottomBar) {
                     Menu("Reply", systemImage: "arrowshape.turn.up.left") { Button("Reply") { compose("reply") }; Button("Reply All") { compose("replyAll") }; Button("Forward") { compose("forward") } }

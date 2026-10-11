@@ -6,6 +6,7 @@ import MailCore
 struct MobileHTMLView: UIViewRepresentable {
     let html: String
     let allowRemoteImages: Bool
+    @Binding var contentHeight: CGFloat
     var searchQuery: String = ""
     var forceLight = false
     @Environment(\.colorScheme) private var colorScheme
@@ -13,7 +14,7 @@ struct MobileHTMLView: UIViewRepresentable {
         guard let width = proposal.width, let height = proposal.height else { return nil }
         return CGSize(width: max(0, width), height: max(0, height))
     }
-    func makeCoordinator() -> Coordinator { Coordinator() }
+    func makeCoordinator() -> Coordinator { Coordinator(height: $contentHeight) }
     func makeUIView(context: Context) -> WKWebView {
         let configuration = WKWebViewConfiguration()
         configuration.websiteDataStore = .nonPersistent()
@@ -22,10 +23,14 @@ struct MobileHTMLView: UIViewRepresentable {
         let webView = WKWebView(frame: .zero, configuration: configuration)
         webView.navigationDelegate = context.coordinator
         webView.isOpaque = false; webView.backgroundColor = .clear; webView.scrollView.backgroundColor = .clear
+        webView.scrollView.isScrollEnabled = false
+        webView.scrollView.bounces = false
+        context.coordinator.observe(webView)
         webView.isInspectable = false
         return webView
     }
     func updateUIView(_ webView: WKWebView, context: Context) {
+        context.coordinator.height = $contentHeight
         webView.overrideUserInterfaceStyle = forceLight ? .light : colorScheme == .dark ? .dark : .light
         let key = String(forceLight) + html + searchQuery + String(allowRemoteImages) + String(describing: colorScheme)
         guard context.coordinator.key != key else { return }; context.coordinator.key = key
@@ -45,8 +50,29 @@ struct MobileHTMLView: UIViewRepresentable {
             webView.loadHTMLString(document, baseURL: nil)
         }
     }
+    static func dismantleUIView(_ uiView: WKWebView, coordinator: Coordinator) {
+        coordinator.observation?.invalidate()
+        coordinator.observation = nil
+        uiView.navigationDelegate = nil
+        uiView.stopLoading()
+    }
     @MainActor final class Coordinator: NSObject, WKNavigationDelegate {
         var key = ""
+        var height: Binding<CGFloat>
+        var observation: NSKeyValueObservation?
+        init(height: Binding<CGFloat>) { self.height = height }
+        func observe(_ webView: WKWebView) {
+            // Native layout observation also follows images loaded after navigation.
+            // Email JavaScript stays disabled; there is only one vertical scroll owner.
+            observation = webView.scrollView.observe(\.contentSize, options: [.initial, .new]) { [weak self] _, change in
+                guard let value = change.newValue?.height, value.isFinite, value > 0 else { return }
+                Task { @MainActor [weak self] in
+                    guard let self else { return }
+                    let measured = max(1, ceil(value))
+                    if abs(self.height.wrappedValue - measured) >= 1 { self.height.wrappedValue = measured }
+                }
+            }
+        }
         func webView(_ webView: WKWebView, decidePolicyFor navigationAction: WKNavigationAction, decisionHandler: @escaping @MainActor @Sendable (WKNavigationActionPolicy) -> Void) {
             guard let url = navigationAction.request.url else { decisionHandler(.cancel); return }
             if navigationAction.navigationType == .linkActivated {
