@@ -20,7 +20,9 @@ case "$BUILD_KIND" in
     ;;
   device)
     : "${APPLE_TEAM_ID:?Set APPLE_TEAM_ID to your free Personal Team ID from Xcode.}"
-    xcodebuild "${ARGS[@]}" -destination 'generic/platform=iOS' -allowProvisioningUpdates "DEVELOPMENT_TEAM=$APPLE_TEAM_ID" "PRODUCT_BUNDLE_IDENTIFIER=${IOS_BUNDLE_ID:-dev.lucaaa.mail}" build
+    DEVICE_DESTINATION='generic/platform=iOS'
+    if [[ -n "${IOS_DEVICE_ID:-}" ]]; then DEVICE_DESTINATION="platform=iOS,id=$IOS_DEVICE_ID"; fi
+    xcodebuild "${ARGS[@]}" -destination "$DEVICE_DESTINATION" -allowProvisioningUpdates -allowProvisioningDeviceRegistration CODE_SIGN_IDENTITY="Apple Development" "DEVELOPMENT_TEAM=$APPLE_TEAM_ID" "PRODUCT_BUNDLE_IDENTIFIER=${IOS_BUNDLE_ID:-dev.lucaaa.mail}" build
     SOURCE_APP="$PROJECT_ROOT/DerivedDataMobile/Build/Products/Release-iphoneos/Mail.app"
     OUTPUT="$PROJECT_ROOT/dist/iOSDevice/Mail.app"
     ;;

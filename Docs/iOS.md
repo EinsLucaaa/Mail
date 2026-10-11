@@ -37,9 +37,11 @@ Free Personal Team provisioning expires after seven days; rebuild/reinstall thro
 Alternatively, after configuring Xcode signing:
 
 ```sh
-APPLE_TEAM_ID=YOUR_TEAM_ID IOS_BUNDLE_ID=dev.lucaaa.mail ./scripts/build-ios.sh device
+APPLE_TEAM_ID=YOUR_PERSONAL_TEAM_ID IOS_DEVICE_ID=DEVICE_ID IOS_BUNDLE_ID=dev.lucaaa.mail ./scripts/build-ios.sh device
 xcrun devicectl device install app --device DEVICE_ID dist/iOSDevice/Mail.app
 ```
+
+Use the Team ID for your **Personal Team**, not a company or school team. `IOS_DEVICE_ID` selects the connected device and lets Xcode register it for development provisioning. The script explicitly uses an Apple Development signature for device builds.
 
 `./scripts/build-ios.sh unsigned-device` only verifies a device-architecture build and produces `dist/iOSUnsigned/Mail.app`; this is not an installable bypass for signing.
 
