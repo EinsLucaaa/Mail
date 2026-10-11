@@ -26,4 +26,15 @@ import Testing
         #expect(SignatureProfile.safeLink("example.com\nInjected") == nil)
         #expect(SignatureProfile.safeLink("linkedin.com/in/example")?.scheme == "https")
     }
+    @Test func cardEscapesUserFieldsAndPreservesLocalMetadata() throws {
+        var profile = SignatureProfile(); profile.fullName = "Anna <script>"; profile.email = "anna@example.com"; profile.linkedIn = "javascript:alert(1)"
+        let html = profile.cardHTML()
+        #expect(html.contains("Anna &lt;script&gt;"))
+        #expect(!html.contains("javascript:"))
+        #expect(html.contains("<table"))
+        let marker = try #require(profile.editorMarker)
+        #expect(SignatureProfile.fromEditorMarker(marker) == profile)
+        #expect(SignatureProfile.fromEditorMarker(try #require(URL(string: "https://example.com/profile"))) == nil)
+    }
+
 }

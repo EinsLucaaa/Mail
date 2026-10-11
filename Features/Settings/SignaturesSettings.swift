@@ -45,7 +45,8 @@ struct SignaturesSettings: View {
                 }
             }
             Section("Preview") {
-                SignaturePreview(signature: currentSignature).frame(minHeight: 150)
+                if !customText && profile.style == "professional" { SignatureCardView(profile: profile) }
+                else { SignaturePreview(signature: currentSignature).frame(minHeight: 150) }
             }
             HStack {
                 Button("Save Signature") { Task { await save() } }.buttonStyle(MailGlassButtonStyle()).disabled(accountID.isEmpty || name.trimmingCharacters(in: .whitespaces).isEmpty || saving)

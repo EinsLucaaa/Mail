@@ -43,7 +43,7 @@ target = put('target', f'isa = PBXNativeTarget; buildConfigurationList = {config
 # Native iOS / iPadOS target shares repositories, models and the application store.
 mobile_product = put('mobile:product', 'isa = PBXFileReference; explicitFileType = wrapper.application; path = Mail.app; sourceTree = BUILT_PRODUCTS_DIR;')
 mobile_refs = []; mobile_builds = []
-shared = ['App/MailStore.swift', 'Features/AI/AIViewModel.swift', 'Features/Shared/SearchMarkedText.swift', 'Integrations/Contacts/ContactSuggestions.swift', 'Integrations/Notifications/NotificationService.swift', 'Integrations/QuickLook/AttachmentFiles.swift']
+shared = ['Features/Composer/SignatureTemplates.swift', 'Features/Composer/SignatureCardView.swift', 'App/MailStore.swift', 'Features/AI/AIViewModel.swift', 'Features/Shared/SearchMarkedText.swift', 'Integrations/Contacts/ContactSuggestions.swift', 'Integrations/Notifications/NotificationService.swift', 'Integrations/QuickLook/AttachmentFiles.swift']
 for rel in shared + [p.relative_to(root).as_posix() for p in sorted(root.glob('Mobile/*.swift'))]:
     ref = ident(rel) if rel in shared else put(rel, f'isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = {q(rel)}; sourceTree = SOURCE_ROOT;')
     mobile_refs.append(ref); mobile_builds.append(put('mobile:build:'+rel, f'isa = PBXBuildFile; fileRef = {ref};'))

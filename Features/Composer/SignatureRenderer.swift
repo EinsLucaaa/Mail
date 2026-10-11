@@ -1,9 +1,20 @@
 import AppKit
+import SwiftUI
 import MailCore
 
 @MainActor enum SignatureRenderer {
     static func render(_ signature: Signature) -> NSAttributedString {
         guard let profile = signature.profile else { return NSAttributedString(string: signature.text, attributes: [.font: NSFont.systemFont(ofSize: 13), .foregroundColor: NSColor.labelColor]) }
+        if profile.style == "professional", let marker = profile.editorMarker {
+            let renderer = ImageRenderer(content: SignatureCardView(profile: profile)); renderer.scale = 2
+            if let image = renderer.nsImage {
+                let attachment = NSTextAttachment(); attachment.image = image
+                attachment.bounds = CGRect(origin: .zero, size: CGSize(width: 360, height: image.size.height))
+                let output = NSMutableAttributedString(attachment: attachment)
+                output.append(NSAttributedString(string: "\u{200b}", attributes: [.link: marker, .font: NSFont.systemFont(ofSize: 1), .foregroundColor: NSColor.clear]))
+                return output
+            }
+        }
         let output = NSMutableAttributedString(string: "")
         func line(_ value: String, bold: Bool = false, link: URL? = nil) {
             guard !value.isEmpty else { return }

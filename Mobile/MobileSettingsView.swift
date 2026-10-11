@@ -94,6 +94,7 @@ struct MobileSignatureEditor: View {
     var body: some View {
         Form {
             TextField("Signature Name", text: $signature.name)
+            Picker("Style", selection: $profile.style) { Text("Compact").tag("compact"); Text("Professional").tag("professional") }
             TextField("Name", text: $profile.fullName); TextField("Title", text: $profile.title); TextField("Company", text: $profile.company)
             TextField("Phone", text: $profile.phone).keyboardType(.phonePad); TextField("Email", text: $profile.email).keyboardType(.emailAddress).textInputAutocapitalization(.never)
             TextField("Website", text: $profile.website).keyboardType(.URL).textInputAutocapitalization(.never); TextField("LinkedIn", text: $profile.linkedIn).keyboardType(.URL).textInputAutocapitalization(.never)
@@ -101,7 +102,7 @@ struct MobileSignatureEditor: View {
             PhotosPicker("Signature Photo", selection: $photo, matching: .images)
             if let data = profile.imagePNG, let image = UIImage(data: data) { Image(uiImage: image).resizable().scaledToFit().frame(height: 80); Button("Remove Photo") { profile.imagePNG = nil } }
             Toggle("Default for this account", isOn: $useDefault)
-            Section("Preview") { Text(profile.text).textSelection(.enabled) }
+            Section("Preview") { if profile.style == "professional" { ScrollView(.horizontal) { SignatureCardView(profile: profile) } } else { Text(profile.text).textSelection(.enabled) } }
             if let error { Text(error).foregroundStyle(.red) }
         }.navigationTitle("Signature").toolbar { ToolbarItem(placement: .confirmationAction) { Button("Save") {
             signature.profile = profile; signature.text = profile.text

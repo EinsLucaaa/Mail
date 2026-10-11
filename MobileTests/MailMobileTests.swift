@@ -60,6 +60,31 @@ import MailCore
         XCTAssertGreaterThan(logo.width / CGFloat(width), 0.95)
         XCTAssertEqual(logo.width / logo.height, 3, accuracy: 0.15)
     }
+    func testProfessionalSignatureSurvivesDraftRTFAsLinkedHTMLCard() throws {
+        var profile = SignatureProfile()
+        profile.fullName = "Anna Example"; profile.title = "Engineer"; profile.company = "Example"
+        profile.closing = "Beste Grüße,"; profile.email = "anna@example.com"
+        profile.linkedIn = "https://linkedin.com/in/anna"
+        let image = UIGraphicsImageRenderer(size: CGSize(width: 8, height: 8)).image { context in
+            UIColor.red.setFill(); context.fill(CGRect(x: 0, y: 0, width: 8, height: 8))
+        }
+        profile.imagePNG = image.pngData()
+        var signature = Signature(accountID: "test", name: "Professional", text: profile.text); signature.profile = profile
+        let content = SignatureRenderer.render(signature)
+        let rtf = try content.data(from: NSRange(location: 0, length: content.length), documentAttributes: [.documentType: NSAttributedString.DocumentType.rtf])
+        let restored = try NSAttributedString(data: rtf, options: [.documentType: NSAttributedString.DocumentType.rtf], documentAttributes: nil)
+        let recovered = SignatureTemplates.restore(restored)
+        XCTAssertNotNil(recovered.attribute(.attachment, at: 0, effectiveRange: nil))
+        let result = EmailHTML.export(recovered)
+        XCTAssertTrue(result.html.contains("<table"))
+        XCTAssertTrue(result.html.contains("border-left"))
+        XCTAssertTrue(result.html.contains("mailto:anna@example.com"))
+        XCTAssertTrue(result.html.contains("https://linkedin.com/in/anna"))
+        XCTAssertFalse(result.html.contains("mail-signature:"))
+        XCTAssertEqual(result.images.count, 1)
+        XCTAssertEqual(result.images.first?.data, profile.imagePNG)
+        XCTAssertTrue(result.text.contains("Anna Example"))
+    }
     func testBundledGoogleOAuthCallbackAndPKCE() throws {
         let bundle = Bundle.main
         XCTAssertEqual(bundle.bundleIdentifier, "dev.lucaaa.mail")

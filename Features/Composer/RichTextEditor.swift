@@ -105,7 +105,7 @@ struct RichTextEditor: NSViewRepresentable {
         init(draft: Binding<Draft>) { self.draft = draft }
         func load(_ draft: Draft, into text: NSTextView) {
             loading = true; defer { loading = false }; lastRTF = draft.rtf
-            if let rtf = draft.rtf, let content = NSAttributedString(rtf: rtf, documentAttributes: nil) { text.textStorage?.setAttributedString(content) }
+            if let rtf = draft.rtf, let content = NSAttributedString(rtf: rtf, documentAttributes: nil) { text.textStorage?.setAttributedString(SignatureTemplates.restore(content)) }
             else { text.string = draft.text }
         }
         func textDidChange(_ notification: Notification) {
@@ -134,6 +134,21 @@ struct RichTextEditor: NSViewRepresentable {
             if list != nil { html += "<\(listTag)>"; text += listTag == "ol" ? "1. " : "• " }
             html += "<\(tag) style=\"margin:0 0 10px;font-family:-apple-system,Arial,sans-serif\">"
             source.enumerateAttributes(in: paragraph) { attributes, range, _ in
+                if let marker = attributes[.link], let url = URL(string: String(describing: marker)), let profile = SignatureProfile.fromEditorMarker(url) {
+                    var photoSource: String?
+                    if let data = profile.imagePNG {
+                        let digest = SHA256.hash(data: data).map { String(format: "%02x", $0) }.joined()
+                        let id = "image-\(digest)@mail.local"
+                        if !images.contains(where: { $0.id == id }) { images.append(CachedAttachment(id: id, filename: "signature.png", mimeType: "image/png", size: data.count, contentID: id, data: data)) }
+                        photoSource = "cid:" + id
+                    }
+                    html += "</\(tag)>" + profile.cardHTML(photoSource: photoSource, phoneLabel: String(localized: "Phone"), addressLabel: String(localized: "Address")) + "<\(tag)>"
+                    text += profile.text
+                    return
+                }
+                if attributes[.attachment] != nil, NSMaxRange(range) < source.length,
+                   let value = source.attribute(.link, at: NSMaxRange(range), effectiveRange: nil),
+                   let url = URL(string: String(describing: value)), SignatureProfile.fromEditorMarker(url) != nil { return }
                 if let attachment = attributes[.attachment] as? NSTextAttachment {
                     let data = attachment.fileWrapper?.regularFileContents ?? attachment.image?.tiffRepresentation
                     if let data {
